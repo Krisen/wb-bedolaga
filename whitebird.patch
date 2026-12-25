@@ -1,0 +1,2635 @@
+diff --git a/index.html b/index.html
+index 1c91c04..9ecd895 100644
+--- a/index.html
++++ b/index.html
+@@ -24,14 +24,14 @@
+     <link rel="preconnect" href="https://fonts.googleapis.com" />
+     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+     <link
+-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700&display=swap"
++      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap"
+       rel="stylesheet"
+       media="print"
+       onload="this.media = 'all'"
+     />
+     <noscript>
+       <link
+-        href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700&display=swap"
++        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap"
+         rel="stylesheet"
+       />
+     </noscript>
+diff --git a/postcss.config.js b/postcss.config.js
+index 2aa7205..76981c8 100644
+--- a/postcss.config.js
++++ b/postcss.config.js
+@@ -1,6 +1,6 @@
+ export default {
+   plugins: {
+-    tailwindcss: {},
++    tailwindcss: { config: './tailwind.whitebird.js' },
+     autoprefixer: {},
+   },
+ };
+diff --git a/src/components/dashboard/StatsGrid.tsx b/src/components/dashboard/StatsGrid.tsx
+index eb0c7ca..0490450 100644
+--- a/src/components/dashboard/StatsGrid.tsx
++++ b/src/components/dashboard/StatsGrid.tsx
+@@ -1,7 +1,8 @@
+ import { useTranslation } from 'react-i18next';
+ import { Link } from 'react-router';
+ import { useCurrency } from '../../hooks/useCurrency';
+-import { StatCard } from '@/components/stats';
++import { WbTile } from '@/whitebird/WbTile';
++import { trimZeroCents } from '@/whitebird/strings';
+ import { CardIcon, ChevronRightIcon, UsersIcon } from '@/components/icons';
+ 
+ interface StatsGridProps {
+@@ -20,29 +21,28 @@ export default function StatsGrid({
+   const { t } = useTranslation();
+   const { formatAmount, currencySymbol } = useCurrency();
+ 
+-  const chevron = <ChevronRightIcon className="h-4 w-4 shrink-0 text-dark-500" />;
+-
++  // whitebird: крупные плитки
+   return (
+-    <div className="grid grid-cols-2 gap-2.5">
+-      <Link to="/balance" className="block h-full" data-onboarding="balance">
+-        <StatCard
++    <div className="wb-tiles">
++      <Link to="/balance" className="block min-w-0" data-onboarding="balance">
++        <WbTile
++          icon={<CardIcon />}
+           label={t('dashboard.stats.balance')}
+-          value={`${formatAmount(balanceRubles)}\u00A0${currencySymbol}`}
+-          icon={<CardIcon className="h-5 w-5" />}
+-          tone="accent"
+-          trailing={chevron}
+-        />
++          value={trimZeroCents(`${formatAmount(balanceRubles)}\u00A0${currencySymbol}`)}
++          sub={t('dashboard.expired.topUp')}
++        >
++          <ChevronRightIcon className="wb-tile-chevron" />
++        </WbTile>
+       </Link>
+-      <Link to="/referral" className="block h-full">
+-        <StatCard
++      <Link to="/referral" className="block min-w-0">
++        <WbTile
++          icon={<UsersIcon />}
+           label={t('dashboard.stats.referrals')}
+-          value={`${referralCount}`}
+-          subValue={`+${formatAmount(earningsRubles)}\u00A0${currencySymbol}`}
+-          icon={<UsersIcon className="h-5 w-5" />}
+-          tone="neutral"
+-          loading={refLoading}
+-          trailing={chevron}
+-        />
++          value={refLoading ? '…' : `${referralCount}`}
++          sub={trimZeroCents(`+${formatAmount(earningsRubles)}\u00A0${currencySymbol}`)}
++        >
++          <ChevronRightIcon className="wb-tile-chevron" />
++        </WbTile>
+       </Link>
+     </div>
+   );
+diff --git a/src/components/dashboard/SubscriptionCardActive.tsx b/src/components/dashboard/SubscriptionCardActive.tsx
+index 67c488c..03e5e00 100644
+--- a/src/components/dashboard/SubscriptionCardActive.tsx
++++ b/src/components/dashboard/SubscriptionCardActive.tsx
+@@ -1,18 +1,14 @@
+ import { hasUnknownManagedTraffic } from '@/utils/trafficAccounting';
+ import ManagedTrafficSummary from '@/components/subscription/ManagedTrafficSummary';
+-import { uiLocale } from '@/utils/uiLocale';
+ import { useTranslation } from 'react-i18next';
+ import { Link } from 'react-router';
+ import type { UseMutationResult } from '@tanstack/react-query';
+ import TrafficProgressBar from './TrafficProgressBar';
+-import Sparkline from './Sparkline';
+-import ConnectDeviceTile from './ConnectDeviceTile';
+-import { useAnimatedNumber } from '../../hooks/useAnimatedNumber';
+-import { useTheme } from '../../hooks/useTheme';
+-import { useTrafficZone } from '../../hooks/useTrafficZone';
+ import { formatTraffic } from '../../utils/formatTraffic';
+-import { getGlassColors } from '../../utils/glassTheme';
+-import { CalendarIcon, RefreshIcon, SparklesIcon } from '@/components/icons';
++import { ArrowDownIcon, ChevronRightIcon, DevicesIcon, RefreshIcon } from '@/components/icons';
++import { WbActivePlan } from '@/whitebird/WbActivePlan';
++import { WbTile } from '@/whitebird/WbTile';
++import { wbText } from '@/whitebird/strings';
+ import type { Subscription } from '../../types';
+ 
+ interface SubscriptionCardActiveProps {
+@@ -31,6 +27,7 @@ interface SubscriptionCardActiveProps {
+   connectedDevices: number;
+ }
+ 
++// whitebird: вместо стеклянной карточки — плитка со сроком и две плитки под ней
+ export default function SubscriptionCardActive({
+   subscription,
+   trafficData,
+@@ -39,239 +36,79 @@ export default function SubscriptionCardActive({
+   connectedDevices,
+ }: SubscriptionCardActiveProps) {
+   const { t } = useTranslation();
+-  const { isDark } = useTheme();
+-  const g = getGlassColors(isDark);
+ 
+   const unknownTraffic = hasUnknownManagedTraffic(subscription, trafficData);
+   const usedPercent = trafficData?.traffic_used_percent ?? subscription.traffic_used_percent;
+   const usedGb = trafficData?.traffic_used_gb ?? subscription.traffic_used_gb;
+   const isUnlimited = trafficData?.is_unlimited ?? subscription.traffic_limit_gb === 0;
+-  const zone = useTrafficZone(usedPercent);
+-  const animatedPercent = useAnimatedNumber(usedPercent);
+-
+-  const formattedDate = new Date(subscription.end_date).toLocaleDateString(uiLocale());
+-  const daysLeft = subscription.days_left;
+-
+-  // Sparkline placeholder data (hidden until API provides daily usage)
+-  const dailyUsage: number[] = [];
+ 
+   return (
+-    <div
+-      className="relative overflow-hidden rounded-3xl lg:backdrop-blur-xl"
+-      style={{
+-        background: g.cardBg,
+-        border: subscription.is_trial
+-          ? '1px solid rgba(var(--color-accent-400), 0.15)'
+-          : isDark
+-            ? `1px solid ${g.cardBorder}`
+-            : `1px solid rgba(${zone.mainVarRaw}, 0.14)`,
+-        padding: '28px 28px 24px',
+-        boxShadow: isDark
+-          ? g.shadow
+-          : `0 2px 16px rgba(${zone.mainVarRaw}, 0.07), 0 0 0 1px rgba(${zone.mainVarRaw}, 0.03)`,
+-      }}
+-    >
+-      {/* Decorative trial-shimmer border + ambient background glow removed.
+-          Trial state is conveyed by the badge in the header; ambient glow
+-          carried no information and ate visual attention. */}
++    <div className="wb-stack wb-active">
++      <WbActivePlan subscription={subscription} connectedDevices={connectedDevices} />
+ 
+-      {/* ─── Header ─── */}
+-      <div className="mb-7 flex items-start justify-between gap-3">
+-        <div className="min-w-0">
+-          {/* Zone indicator */}
+-          <div className="mb-1 flex items-center gap-2">
+-            <div
+-              className="h-2 w-2 rounded-full"
+-              style={{
+-                background: zone.mainVar,
+-                transition: 'background 0.6s ease',
+-              }}
+-              aria-hidden="true"
++      <div className="wb-tiles">
++        <WbTile
++          icon={<ArrowDownIcon />}
++          label={t('subscription.traffic')}
++          value={
++            unknownTraffic
++              ? '—'
++              : isUnlimited
++                ? t('dashboard.unlimited')
++                : `${Math.round(usedPercent)}%`
++          }
++          sub={
++            unknownTraffic
++              ? undefined
++              : isUnlimited
++                ? wbText('spent', { value: formatTraffic(usedGb) })
++                : `${formatTraffic(usedGb)} / ${formatTraffic(subscription.traffic_limit_gb)}`
++          }
++        >
++          <button
++            type="button"
++            onClick={() => refreshTrafficMutation.mutate()}
++            disabled={refreshTrafficMutation.isPending || trafficRefreshCooldown > 0}
++            className="wb-tile-action"
++            aria-label={t('common.refresh')}
++            title={trafficRefreshCooldown > 0 ? `${trafficRefreshCooldown}` : t('common.refresh')}
++          >
++            <RefreshIcon
++              className={`h-4 w-4 ${refreshTrafficMutation.isPending ? 'animate-spin' : ''}`}
+             />
+-            <span
+-              className="font-mono text-[11px] font-semibold uppercase tracking-widest"
+-              style={{ color: zone.mainVar, transition: 'color 0.6s ease' }}
+-            >
+-              {isUnlimited ? t('dashboard.unlimited') : t(zone.labelKey)}
+-            </span>
+-            {subscription.is_trial && (
+-              <span className="inline-flex items-center gap-1 rounded-md border border-accent-400/25 bg-accent-400/10 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-widest text-accent-400">
+-                <SparklesIcon className="h-2.5 w-2.5" />
+-                {t('subscription.trialStatus')}
+-              </span>
+-            )}
+-          </div>
+-
+-          {/* Title */}
+-          <h2 className="text-lg font-bold tracking-tight text-dark-50">
+-            {t('dashboard.trafficUsageTitle')}
+-          </h2>
+-        </div>
+-
+-        {/* Big percentage / infinity */}
+-        <div className="text-right">
+-          {unknownTraffic ? (
+-            <span className="text-dark-400">—</span>
+-          ) : isUnlimited ? (
+-            <>
+-              <div
+-                className="font-display text-[28px] font-extrabold leading-none tracking-tight"
+-                style={{ color: zone.mainVar }}
+-              >
+-                &#8734;
+-              </div>
+-              <div className="mt-1 font-mono text-[11px] text-dark-400">
+-                {formatTraffic(usedGb)} {t('dashboard.usedSuffix')}
+-              </div>
+-            </>
+-          ) : (
+-            <>
+-              <div className="font-display text-[38px] font-extrabold leading-none tracking-tight text-dark-50">
+-                {animatedPercent.toFixed(0)}
+-                <span className="ml-px text-lg font-medium text-dark-400">%</span>
+-              </div>
+-              <div className="mt-0.5 font-mono text-[11px] text-dark-400">
+-                {formatTraffic(usedGb)} / {formatTraffic(subscription.traffic_limit_gb)}
+-              </div>
+-            </>
+-          )}
+-        </div>
++          </button>
++        </WbTile>
++        <Link to={`/subscriptions/${subscription.id}`} className="block min-w-0">
++          <WbTile
++            icon={<DevicesIcon />}
++            label={t('subscription.devices')}
++            value={
++              <>
++                {connectedDevices}
++                <span className="wb-tile-dim">
++                  {' / '}
++                  {subscription.device_limit === 0 ? '∞' : subscription.device_limit}
++                </span>
++              </>
++            }
++            sub={wbText('manage')}
++          >
++            <ChevronRightIcon className="wb-tile-chevron" />
++          </WbTile>
++        </Link>
+       </div>
+ 
+-      {/* ─── Progress Bar ─── */}
+-      <div className="mb-6">
+-        {unknownTraffic ? (
+-          <div className="h-8" aria-hidden="true" />
+-        ) : (
++      {!unknownTraffic && !isUnlimited && (
++        <div className="wb-panel">
+           <TrafficProgressBar
+             usedGb={usedGb}
+             limitGb={subscription.traffic_limit_gb}
+             percent={usedPercent}
+-            isUnlimited={isUnlimited}
+-          />
+-        )}
+-        <ManagedTrafficSummary subscription={subscription} refreshed={trafficData} />
+-      </div>
+-
+-      {/* ─── Connect Device Button ─── */}
+-      <ConnectDeviceTile
+-        subscription={subscription}
+-        connectedDevices={connectedDevices}
+-        usedPercent={usedPercent}
+-      />
+-
+-      {/* ─── Stats row: Tariff + Days Left ─── */}
+-      {/* Обеим плиткам нужен `min-w-0`: без него минимальная ширина флекс-элемента
+-          равна ширине неразрывного имени тарифа, и длинное имя («🟡 Компания -
+-          10 устройств») выпихивало плитку «Осталось» за правый край карточки. */}
+-      <div className="mb-5 flex gap-2.5">
+-        {/* Tariff badge — clickable. Neutral chrome: the tariff name has
+-            no traffic-zone semantics, so tinting it by the traffic zone
+-            (DESIGN.md Status-Hue Lockout) was wrong. */}
+-        <Link
+-          to={`/subscriptions/${subscription.id}`}
+-          className="min-w-0 flex-1 rounded-[14px] p-3.5 transition-colors"
+-          style={{
+-            background: g.innerBg,
+-            border: `1px solid ${g.innerBorder}`,
+-          }}
+-        >
+-          <div
+-            className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider"
+-            style={{ color: g.textFaint }}
+-          >
+-            {t('dashboard.tariff')}
+-          </div>
+-          {/* Две строки вместо обрезки в одну: на телефоне плитка шириной ~145px,
+-              и «🟡 Компания - 10 устройств» превращалось в «🟡 Компани…» —
+-              пользователь переставал понимать, какой у него тариф. */}
+-          <div className="line-clamp-2 min-w-0 break-words text-base font-bold leading-tight tracking-tight text-dark-50">
+-            {subscription.tariff_name || t('subscription.currentPlan')}
+-          </div>
+-          <div className="mt-0.5 font-mono text-[10px] text-dark-400">
+-            {t('dashboard.validUntil', { date: formattedDate })}
+-          </div>
+-        </Link>
+-
+-        {/* Days remaining */}
+-        <div
+-          className="min-w-0 flex-1 rounded-[14px] p-3.5 transition-colors duration-300"
+-          style={{
+-            background: g.innerBg,
+-            border:
+-              daysLeft <= 3
+-                ? '1px solid rgba(var(--color-warning-400), 0.2)'
+-                : `1px solid ${g.innerBorder}`,
+-          }}
+-        >
+-          <div className="mb-1 flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-dark-400">
+-            <div
+-              className="flex h-6 w-6 items-center justify-center rounded-[7px] transition-colors duration-300"
+-              style={{
+-                background: daysLeft <= 3 ? 'rgba(var(--color-warning-400), 0.1)' : g.hoverBg,
+-              }}
+-            >
+-              <span
+-                style={{
+-                  color: daysLeft <= 3 ? 'rgb(var(--color-warning-400))' : g.textSecondary,
+-                }}
+-                aria-hidden="true"
+-              >
+-                <CalendarIcon className="h-[13px] w-[13px]" />
+-              </span>
+-            </div>
+-            {t('dashboard.remaining')}
+-          </div>
+-          <div className="flex items-baseline gap-1">
+-            <span
+-              className="text-[22px] font-bold tracking-tight transition-colors duration-300"
+-              style={{ color: daysLeft <= 3 ? 'rgb(var(--color-warning-400))' : g.text }}
+-            >
+-              {daysLeft}
+-            </span>
+-            <span className="text-xs font-medium text-dark-400">{t('subscription.daysShort')}</span>
+-          </div>
+-        </div>
+-      </div>
+-
+-      {/* ─── Traffic Refresh ─── */}
+-      <div className="mb-5 flex items-center justify-between px-0.5">
+-        <button
+-          onClick={() => refreshTrafficMutation.mutate()}
+-          disabled={refreshTrafficMutation.isPending || trafficRefreshCooldown > 0}
+-          className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium text-dark-400 transition-colors hover:bg-dark-50/[0.05] hover:text-dark-50/50 disabled:cursor-not-allowed disabled:opacity-50"
+-          aria-label={t('common.refresh')}
+-        >
+-          <RefreshIcon
+-            className={`h-3 w-3 ${refreshTrafficMutation.isPending ? 'animate-spin' : ''}`}
++            isUnlimited={false}
+           />
+-          {trafficRefreshCooldown > 0 ? `${trafficRefreshCooldown}s` : t('common.refresh')}
+-        </button>
+-        <Link
+-          to={`/subscriptions/${subscription.id}`}
+-          className="text-[11px] font-medium text-accent-400 transition-colors hover:text-accent-300"
+-        >
+-          {t('dashboard.viewSubscription')} &rarr;
+-        </Link>
+-      </div>
+-
+-      {/* ─── Sparkline ─── */}
+-      {dailyUsage.length >= 2 && (
+-        <div
+-          className="rounded-[14px] p-3.5 pb-3"
+-          style={{ background: g.innerBg, border: `1px solid ${g.innerBorder}` }}
+-        >
+-          <div className="mb-2.5 flex items-center justify-between">
+-            <span className="text-[11px] font-medium uppercase tracking-wider text-dark-400">
+-              {t('dashboard.usageLast14Days')}
+-            </span>
+-            <span className="font-mono text-[11px] text-dark-400">
+-              {t('dashboard.maxUsage', { amount: formatTraffic(Math.max(...dailyUsage)) })}
+-            </span>
+-          </div>
+-          <Sparkline data={dailyUsage} width={440} height={44} color={zone.mainVar} />
+         </div>
+       )}
++      <ManagedTrafficSummary subscription={subscription} refreshed={trafficData} />
+     </div>
+   );
+ }
+diff --git a/src/components/dashboard/SubscriptionCardExpired.tsx b/src/components/dashboard/SubscriptionCardExpired.tsx
+index 0c32cfc..1f27424 100644
+--- a/src/components/dashboard/SubscriptionCardExpired.tsx
++++ b/src/components/dashboard/SubscriptionCardExpired.tsx
+@@ -1,5 +1,4 @@
+ import { getLocalizedApiErrorMessage } from '@/utils/api-error-display';
+-import { uiLocale } from '@/utils/uiLocale';
+ import { useState } from 'react';
+ import { useTranslation } from 'react-i18next';
+ import { Link, useNavigate, useLocation } from 'react-router';
+@@ -7,13 +6,12 @@ import { useQueryClient } from '@tanstack/react-query';
+ import { AxiosError } from 'axios';
+ import type { Subscription } from '../../types';
+ import { subscriptionApi } from '../../api/subscription';
+-import { useTheme } from '../../hooks/useTheme';
+-import { useCurrency } from '../../hooks/useCurrency';
+ import { useHapticFeedback } from '../../platform/hooks/useHaptic';
+-import { getGlassColors } from '../../utils/glassTheme';
+ import { getInsufficientBalanceError } from '../../utils/subscriptionHelpers';
+ import { needsTariff, tariffSelectionPath } from '../../utils/legacySubscription';
+-import { ClockIcon, ExclamationIcon, PlusIcon, SubscriptionIcon } from '@/components/icons';
++import { cn } from '@/lib/utils';
++import { WbPlan } from '@/whitebird/WbPlan';
++import { wbDate, wbText } from '@/whitebird/strings';
+ 
+ interface SubscriptionCardExpiredProps {
+   subscription: Subscription;
+@@ -25,23 +23,17 @@ interface SubscriptionCardExpiredProps {
+ export default function SubscriptionCardExpired({
+   subscription,
+   balanceKopeks = 0,
+-  balanceRubles = 0,
+   className,
+ }: SubscriptionCardExpiredProps) {
+   const { t } = useTranslation();
+-  const { isDark } = useTheme();
+-  const g = getGlassColors(isDark);
+   const queryClient = useQueryClient();
+   const navigate = useNavigate();
+   const location = useLocation();
+-  const { formatAmount, currencySymbol } = useCurrency();
+   const haptic = useHapticFeedback();
+ 
+   const [isRenewing, setIsRenewing] = useState(false);
+   const [renewError, setRenewError] = useState<string | null>(null);
+ 
+-  const formattedDate = new Date(subscription.end_date).toLocaleDateString(uiLocale());
+-
+   // Detect limited (traffic exhausted) state
+   const isLimited = subscription.is_limited;
+ 
+@@ -124,146 +116,27 @@ export default function SubscriptionCardExpired({
+     navigate(`/balance/top-up?${params.toString()}`);
+   };
+ 
+-  // Color scheme: amber for limited, red for expired/disabled
+-  const accent = isLimited
+-    ? {
+-        r: 255,
+-        g: 184,
+-        b: 0,
+-        hex: 'rgb(var(--color-urgent-400))',
+-        gradient: 'linear-gradient(135deg, #FFB800, #FF8C00)',
+-      }
+-    : {
+-        r: 255,
+-        g: 59,
+-        b: 92,
+-        hex: 'rgb(var(--color-critical-500))',
+-        gradient: 'linear-gradient(135deg, #FF3B5C, #FF6B35)',
+-      };
++  const value = isLimited
++    ? t('subscription.trafficLimitedTitle')
++    : isDisabledDaily
++      ? t('dashboard.suspended.title')
++      : wbText(subscription.is_trial ? 'endedTrial' : 'ended');
++  const date = wbDate(subscription.end_date);
+ 
++  // whitebird: та же плитка, что у действующей подписки. Логика кнопок прежняя.
+   return (
+-    <div
+-      className={`relative overflow-hidden rounded-3xl ${className ?? ''}`}
+-      style={{
+-        background: g.cardBg,
+-        border: isDark
+-          ? `1px solid rgba(${accent.r},${accent.g},${accent.b},0.12)`
+-          : `1px solid rgba(${accent.r},${accent.g},${accent.b},0.2)`,
+-        boxShadow: isDark
+-          ? g.shadow
+-          : `0 2px 16px rgba(${accent.r},${accent.g},${accent.b},0.1), 0 0 0 1px rgba(${accent.r},${accent.g},${accent.b},0.06)`,
+-        padding: '28px 28px 24px',
+-      }}
+-    >
+-      {/* Glow */}
+-      <div
+-        className="pointer-events-none absolute"
+-        style={{
+-          top: -60,
+-          right: -60,
+-          width: 200,
+-          height: 200,
+-          borderRadius: '50%',
+-          background: `radial-gradient(circle, rgba(${accent.r},${accent.g},${accent.b},0.08) 0%, transparent 70%)`,
+-        }}
+-        aria-hidden="true"
+-      />
+-      {/* Grid pattern */}
+-      <div
+-        className="pointer-events-none absolute inset-0"
+-        style={{
+-          opacity: isDark ? 0.02 : 0.04,
+-          backgroundImage: isDark
+-            ? `linear-gradient(rgba(255,255,255,0.1) 1px, transparent 1px),
+-               linear-gradient(90deg, rgba(255,255,255,0.1) 1px, transparent 1px)`
+-            : `linear-gradient(rgba(0,0,0,0.06) 1px, transparent 1px),
+-               linear-gradient(90deg, rgba(0,0,0,0.06) 1px, transparent 1px)`,
+-          backgroundSize: '40px 40px',
+-        }}
+-        aria-hidden="true"
+-      />
+-
+-      {/* Header */}
+-      <div className="mb-5 flex items-center gap-3">
+-        <div
+-          className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-[14px]"
+-          style={{
+-            background: `rgba(${accent.r},${accent.g},${accent.b},0.1)`,
+-            border: `1px solid rgba(${accent.r},${accent.g},${accent.b},0.15)`,
+-            color: accent.hex,
+-          }}
+-        >
+-          {isLimited ? (
+-            <ExclamationIcon className="h-[22px] w-[22px]" />
+-          ) : (
+-            <ClockIcon className="h-[22px] w-[22px]" />
+-          )}
+-        </div>
+-        <h2 className="text-lg font-bold tracking-tight text-dark-50">
+-          {isLimited
+-            ? t('subscription.trafficLimitedTitle')
+-            : isDisabledDaily
+-              ? t('dashboard.suspended.title')
+-              : subscription.is_trial
+-                ? t('dashboard.expired.trialTitle')
+-                : t('dashboard.expired.title')}
+-        </h2>
+-      </div>
+-
+-      {/* Limited description */}
+-      {isLimited && (
+-        <p className="mb-4 text-sm text-dark-50/60">
+-          {t('subscription.trafficLimitedDescription')}
+-        </p>
+-      )}
+-
+-      {/* Expired date + Balance row */}
+-      <div
+-        // Дата и баланс разведены зазором; не влезли в строку — баланс уходит
+-        // ниже. Было «01.09.2026БАЛАНС», а крупная сумма вылезала за плашку.
+-        className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[14px]"
+-        style={{
+-          background: `rgba(${accent.r},${accent.g},${accent.b},0.04)`,
+-          border: `1px solid rgba(${accent.r},${accent.g},${accent.b},0.08)`,
+-          padding: '14px 18px',
+-        }}
++    <div className={cn('wb-stack', className)}>
++      <WbPlan
++        label={
++          subscription.is_trial
++            ? t('subscription.trialStatus')
++            : subscription.tariff_name || t('nav.subscription')
++        }
++        value={value}
++        sub={isLimited ? t('dashboard.validUntil', { date }) : date}
++        warn
++        words
+       >
+-        <div className="flex min-w-0 items-center gap-3">
+-          <div className="mb-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-dark-400">
+-            {isLimited
+-              ? t('dashboard.expired.activeUntil')
+-              : t('dashboard.expired.expiredDate', {
+-                  context: subscription.is_trial ? 'trial' : '',
+-                })}
+-          </div>
+-          <div className="text-base font-bold tracking-tight text-dark-50/50">{formattedDate}</div>
+-        </div>
+-        <div className="flex items-center gap-1.5">
+-          <span className="text-[10px] font-medium uppercase tracking-wider text-dark-400">
+-            {t('dashboard.expired.balance')}
+-          </span>
+-          <span
+-            className={`whitespace-nowrap text-sm font-semibold ${hasBalance ? 'text-success-400' : 'text-dark-400'}`}
+-          >
+-            {formatAmount(balanceRubles)}
+-            {'\u00A0'}
+-            {currencySymbol}
+-          </span>
+-        </div>
+-      </div>
+-
+-      {/* Renew error */}
+-      {renewError && (
+-        <div
+-          className="mb-4 rounded-xl border border-error-500/30 bg-error-500/10 p-3 text-center text-sm text-error-400"
+-          role="alert"
+-        >
+-          {renewError}
+-        </div>
+-      )}
+-
+-      {/* Action buttons */}
+-      <div className="flex gap-2.5">
+         {isLimited ? (
+           <Link
+             to={
+@@ -271,106 +144,60 @@ export default function SubscriptionCardExpired({
+                 ? tariffSelectionPath(subscription.id)
+                 : `/subscriptions/${subscription.id}`
+             }
+-            className="flex flex-1 items-center justify-center gap-2 rounded-[14px] py-3.5 text-[15px] font-semibold tracking-tight text-white transition-all duration-300"
+-            style={{
+-              background: accent.gradient,
+-              boxShadow: `0 4px 20px rgba(${accent.r},${accent.g},${accent.b},0.2)`,
+-            }}
++            className="wb-cta"
+           >
+-            <PlusIcon className="h-4 w-4" />
+-            {requiresTariff ? t('subscription.cta.moveToTariff') : t('subscription.buyTraffic')}
++            {requiresTariff ? t('subscription.cta.moveToTariff') : wbText('buyMore')}
+           </Link>
++        ) : subscription.is_trial ? (
++          <Link
++            to={requiresTariff ? tariffSelectionPath(subscription.id) : '/subscription/purchase'}
++            className="wb-cta"
++          >
++            {t('dashboard.expired.tariffs')}
++          </Link>
++        ) : !isInstantRenew ? (
++          <Link
++            to={
++              requiresTariff
++                ? tariffSelectionPath(subscription.id)
++                : `/subscriptions/${subscription.id}/renew`
++            }
++            onClick={() => haptic.buttonPressHeavy()}
++            className="wb-cta"
++          >
++            {requiresTariff
++              ? t('subscription.cta.moveToTariff')
++              : t('dashboard.expired.quickRenew')}
++          </Link>
++        ) : hasBalance ? (
++          <button type="button" onClick={handleQuickRenew} disabled={isRenewing} className="wb-cta">
++            {isRenewing
++              ? t('common.loading')
++              : isDisabledDaily
++                ? t('dashboard.suspended.resume')
++                : t('dashboard.expired.quickRenew')}
++          </button>
+         ) : (
+-          <>
+-            {/* Quick Renew or Top Up button (hidden for expired trials) */}
+-            {!subscription.is_trial && (
+-              <>
+-                {!isInstantRenew ? (
+-                  <Link
+-                    to={
+-                      requiresTariff
+-                        ? tariffSelectionPath(subscription.id)
+-                        : `/subscriptions/${subscription.id}/renew`
+-                    }
+-                    onClick={() => haptic.buttonPressHeavy()}
+-                    className="flex flex-1 items-center justify-center gap-2 rounded-[14px] py-3.5 text-[15px] font-semibold tracking-tight text-white transition-all duration-300"
+-                    style={{
+-                      background: accent.gradient,
+-                      boxShadow: `0 4px 20px rgba(${accent.r},${accent.g},${accent.b},0.2)`,
+-                    }}
+-                  >
+-                    <SubscriptionIcon className="h-4 w-4" />
+-                    {requiresTariff
+-                      ? t('subscription.cta.moveToTariff')
+-                      : t('dashboard.expired.quickRenew')}
+-                  </Link>
+-                ) : hasBalance ? (
+-                  <button
+-                    type="button"
+-                    onClick={handleQuickRenew}
+-                    disabled={isRenewing}
+-                    className="flex flex-1 items-center justify-center gap-2 rounded-[14px] py-3.5 text-[15px] font-semibold tracking-tight text-white transition-all duration-300 disabled:opacity-50"
+-                    style={{
+-                      background: accent.gradient,
+-                      boxShadow: `0 4px 20px rgba(${accent.r},${accent.g},${accent.b},0.2)`,
+-                    }}
+-                  >
+-                    {isRenewing ? (
+-                      <span
+-                        className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"
+-                        aria-hidden="true"
+-                      />
+-                    ) : (
+-                      <SubscriptionIcon className="h-4 w-4" />
+-                    )}
+-                    {isRenewing
+-                      ? t('common.loading')
+-                      : isDisabledDaily
+-                        ? t('dashboard.suspended.resume')
+-                        : t('dashboard.expired.quickRenew')}
+-                  </button>
+-                ) : (
+-                  <button
+-                    type="button"
+-                    onClick={handleTopUp}
+-                    className="flex flex-1 items-center justify-center gap-2 rounded-[14px] py-3.5 text-[15px] font-semibold tracking-tight text-white transition-all duration-300"
+-                    style={{
+-                      background: accent.gradient,
+-                      boxShadow: `0 4px 20px rgba(${accent.r},${accent.g},${accent.b},0.2)`,
+-                    }}
+-                  >
+-                    <PlusIcon className="h-4 w-4" />
+-                    {t('dashboard.expired.topUp')}
+-                  </button>
+-                )}
+-              </>
+-            )}
+-
+-            {/* Tariffs (go to purchase page) — full-width for trials */}
+-            {!requiresTariff && (
+-              <Link
+-                to="/subscription/purchase"
+-                className={`flex items-center justify-center rounded-[14px] px-5 py-3.5 text-[15px] font-semibold tracking-tight transition-colors duration-200 ${
+-                  subscription.is_trial ? 'flex-1 text-white' : 'text-dark-50/50'
+-                }`}
+-                style={
+-                  subscription.is_trial
+-                    ? {
+-                        background: accent.gradient,
+-                        boxShadow: `0 4px 20px rgba(${accent.r},${accent.g},${accent.b},0.2)`,
+-                      }
+-                    : {
+-                        background: g.innerBg,
+-                        border: `1px solid ${g.innerBorder}`,
+-                      }
+-                }
+-              >
+-                {t('dashboard.expired.tariffs')}
+-              </Link>
+-            )}
+-          </>
++          <button type="button" onClick={handleTopUp} className="wb-cta">
++            {t('dashboard.expired.topUp')}
++          </button>
+         )}
+-      </div>
++      </WbPlan>
++
++      {renewError && (
++        <div
++          className="rounded-xl border border-error-500/30 bg-error-500/10 p-3 text-center text-sm text-error-400"
++          role="alert"
++        >
++          {renewError}
++        </div>
++      )}
++
++      {!isLimited && !subscription.is_trial && !requiresTariff && (
++        <Link to="/subscription/purchase" className="wb-link">
++          {wbText('otherTariff')}
++        </Link>
++      )}
+     </div>
+   );
+ }
+diff --git a/src/components/dashboard/TrafficProgressBar.tsx b/src/components/dashboard/TrafficProgressBar.tsx
+index 8cc7260..94bde3f 100644
+--- a/src/components/dashboard/TrafficProgressBar.tsx
++++ b/src/components/dashboard/TrafficProgressBar.tsx
+@@ -1,4 +1,3 @@
+-import { useMemo } from 'react';
+ import { useTranslation } from 'react-i18next';
+ import { useTrafficZone } from '../../hooks/useTrafficZone';
+ import { formatTraffic } from '../../utils/formatTraffic';
+@@ -27,22 +26,11 @@ export default function TrafficProgressBar({
+   const g = getGlassColors(isDark);
+   const zone = useTrafficZone(percent);
+ 
+-  // Gradient always starts from the accent color (normal zone)
+-  const startColor = 'rgb(var(--color-accent-400))';
+   const clampedPercent = Math.min(percent, 100);
+   const barHeight = compact ? 8 : 14;
+ 
+-  // Multi-segment gradient matching prototype
+-  // Warning/danger hex colors are intentional — they represent fixed threshold tints,
+-  // not theme-dynamic values, and must remain distinct from the zone-based mainVar.
+-  const fillGradient = useMemo(() => {
+-    if (percent < 50) return `linear-gradient(90deg, ${startColor}, ${zone.mainVar})`;
+-    if (percent < 75)
+-      return `linear-gradient(90deg, ${startColor}, rgb(var(--color-warning-400)), ${zone.mainVar})`;
+-    if (percent < 90)
+-      return `linear-gradient(90deg, ${startColor}, rgb(var(--color-warning-400)), rgb(var(--color-warning-300)), ${zone.mainVar})`;
+-    return `linear-gradient(90deg, ${startColor}, rgb(var(--color-warning-400)), rgb(var(--color-warning-300)), rgb(var(--color-error-400)))`;
+-  }, [percent, zone.mainVar, startColor]);
++  // whitebird: ровная заливка цветом зоны вместо градиента
++  const barColor = `var(--wb-bar-${zone.colorKey})`;
+ 
+   if (isUnlimited) {
+     return (
+@@ -54,34 +42,16 @@ export default function TrafficProgressBar({
+             height: barHeight,
+             borderRadius: 10,
+             background: g.trackBg,
+-            border: `1px solid rgba(${zone.mainVarRaw}, 0.12)`,
++            border: `1px solid ${g.trackBorder}`,
+           }}
+         >
+           <div
+             className="absolute inset-0 animate-unlimited-flow"
+             style={{
+-              background: `linear-gradient(90deg, rgba(${zone.mainVarRaw}, 0.31), ${zone.mainVar}, rgba(${zone.mainVarRaw}, 0.31))`,
++              background: `linear-gradient(90deg, rgba(${barColor}, 0.45), rgb(${barColor}), rgba(${barColor}, 0.45))`,
+               backgroundSize: '200% 100%',
+             }}
+           />
+-          <div
+-            className="absolute inset-0 animate-traffic-shimmer"
+-            style={{
+-              background:
+-                'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.25) 50%, transparent 100%)',
+-            }}
+-            aria-hidden="true"
+-          />
+-          {/* Top highlight */}
+-          <div
+-            className="absolute left-0 right-0 top-0"
+-            style={{
+-              height: '50%',
+-              background: 'linear-gradient(180deg, rgba(255,255,255,0.2) 0%, transparent 100%)',
+-              borderRadius: '10px 10px 0 0',
+-            }}
+-            aria-hidden="true"
+-          />
+         </div>
+       </div>
+     );
+@@ -127,29 +97,10 @@ export default function TrafficProgressBar({
+           <div
+             className="absolute inset-0"
+             style={{
+-              background: fillGradient,
++              background: `rgb(${barColor})`,
+               transition: 'background 0.8s ease',
+             }}
+           />
+-          {/* Shimmer overlay */}
+-          <div
+-            className="absolute inset-0 animate-traffic-shimmer"
+-            style={{
+-              background:
+-                'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.2) 50%, transparent 100%)',
+-            }}
+-            aria-hidden="true"
+-          />
+-          {/* Top highlight */}
+-          <div
+-            className="absolute left-0 right-0 top-0"
+-            style={{
+-              height: '50%',
+-              background: 'linear-gradient(180deg, rgba(255,255,255,0.25) 0%, transparent 100%)',
+-              borderRadius: '10px 10px 0 0',
+-            }}
+-            aria-hidden="true"
+-          />
+         </div>
+ 
+         {/* Threshold markers */}
+@@ -165,24 +116,6 @@ export default function TrafficProgressBar({
+             aria-hidden="true"
+           />
+         ))}
+-
+-        {/* Glow at fill edge */}
+-        {clampedPercent > 2 && (
+-          <div
+-            className="pointer-events-none absolute"
+-            style={{
+-              top: -4,
+-              bottom: -4,
+-              left: `calc(${clampedPercent}% - 8px)`,
+-              width: 16,
+-              borderRadius: '50%',
+-              background: `radial-gradient(circle, rgba(${zone.mainVarRaw}, 0.38), transparent)`,
+-              filter: 'blur(4px)',
+-              transition: 'left 1.2s cubic-bezier(0.16, 1, 0.3, 1)',
+-            }}
+-            aria-hidden="true"
+-          />
+-        )}
+       </div>
+ 
+       {/* Scale labels */}
+diff --git a/src/components/dashboard/TrialOfferCard.tsx b/src/components/dashboard/TrialOfferCard.tsx
+index 20da846..bba6761 100644
+--- a/src/components/dashboard/TrialOfferCard.tsx
++++ b/src/components/dashboard/TrialOfferCard.tsx
+@@ -3,9 +3,8 @@ import { Link } from 'react-router';
+ import type { UseMutationResult } from '@tanstack/react-query';
+ import type { TrialInfo } from '../../types';
+ import { useCurrency } from '../../hooks/useCurrency';
+-import { useTheme } from '../../hooks/useTheme';
+-import { getGlassColors } from '../../utils/glassTheme';
+-import { BoltIcon, SparklesIcon } from '@/components/icons';
++import { WbPlan } from '@/whitebird/WbPlan';
++import { wbDuration, wbText } from '@/whitebird/strings';
+ 
+ interface TrialOfferCardProps {
+   trialInfo: TrialInfo;
+@@ -24,165 +23,52 @@ export default function TrialOfferCard({
+ }: TrialOfferCardProps) {
+   const { t } = useTranslation();
+   const { formatAmount, currencySymbol } = useCurrency();
+-  const { isDark } = useTheme();
+-  const g = getGlassColors(isDark);
+   const isFree = !trialInfo.requires_payment;
+   const canAfford = balanceKopeks >= trialInfo.price_kopeks;
+ 
+-  return (
+-    <div
+-      className="relative overflow-hidden rounded-3xl text-center"
+-      style={{
+-        background: g.cardBg,
+-        border: isDark
+-          ? `1px solid ${g.cardBorder}`
+-          : isFree
+-            ? '1px solid rgba(var(--color-accent-400), 0.2)'
+-            : '1px solid rgba(255,184,0,0.2)',
+-        boxShadow: isDark
+-          ? g.shadow
+-          : isFree
+-            ? '0 2px 16px rgba(var(--color-accent-400), 0.12), 0 0 0 1px rgba(var(--color-accent-400), 0.06)'
+-            : '0 2px 16px rgba(255,184,0,0.12), 0 0 0 1px rgba(255,184,0,0.06)',
+-        padding: '32px 28px 28px',
+-      }}
+-    >
+-      {/* Animated glow background */}
+-      <div
+-        className="pointer-events-none absolute left-1/2 -translate-x-1/2"
+-        style={{
+-          top: -100,
+-          width: 300,
+-          height: 300,
+-          borderRadius: '50%',
+-          background: isFree
+-            ? 'radial-gradient(circle, rgba(var(--color-accent-400), 0.08) 0%, transparent 70%)'
+-            : 'radial-gradient(circle, rgba(255,184,0,0.07) 0%, transparent 70%)',
+-          transition: 'background 0.5s ease',
+-        }}
+-        aria-hidden="true"
+-      />
+-      {/* Grid pattern */}
+-      <div
+-        className="pointer-events-none absolute inset-0"
+-        style={{
+-          opacity: isDark ? 0.025 : 0.04,
+-          backgroundImage: isDark
+-            ? `linear-gradient(rgba(255,255,255,0.1) 1px, transparent 1px),
+-               linear-gradient(90deg, rgba(255,255,255,0.1) 1px, transparent 1px)`
+-            : `linear-gradient(rgba(0,0,0,0.06) 1px, transparent 1px),
+-               linear-gradient(90deg, rgba(0,0,0,0.06) 1px, transparent 1px)`,
+-          backgroundSize: '40px 40px',
+-        }}
+-        aria-hidden="true"
+-      />
++  const activate = () => !activateTrialMutation.isPending && activateTrialMutation.mutate();
+ 
+-      {/* Icon */}
+-      <div
+-        className="relative mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl"
+-        style={{
+-          background: isDark
+-            ? isFree
+-              ? 'linear-gradient(135deg, rgba(var(--color-accent-900), 0.5), rgba(var(--color-accent-950), 0.6))'
+-              : 'linear-gradient(135deg, #3a3020, #282418)'
+-            : isFree
+-              ? 'linear-gradient(135deg, rgba(var(--color-accent-400), 0.15), rgba(var(--color-accent-400), 0.08))'
+-              : 'linear-gradient(135deg, rgba(255,184,0,0.15), rgba(255,184,0,0.08))',
+-          border: isFree
+-            ? '1px solid rgba(var(--color-accent-400), 0.25)'
+-            : '1px solid rgba(255,184,0,0.25)',
+-          transition: 'all 0.5s ease',
+-        }}
++  // whitebird: та же плитка, что у подписки. Логика активации и оплаты прежняя.
++  return (
++    <>
++      <WbPlan
++        label={isFree ? wbText('tryFree') : t('dashboard.trialOffer.paidTitle')}
++        value={wbDuration(trialInfo.duration_days, 'day')}
++        sub={[
++          ...(!isFree && trialInfo.price_rubles > 0
++            ? [`${trialInfo.price_rubles.toFixed(0)}\u00A0${currencySymbol}`]
++            : []),
++          trialInfo.traffic_limit_gb === 0
++            ? t('dashboard.unlimited')
++            : `${trialInfo.traffic_limit_gb}\u00A0${t('common.units.gb')}`,
++          trialInfo.device_limit === 0
++            ? `∞\u00A0${t('subscription.trial.devices')}`
++            : t('subscription.devices', { count: trialInfo.device_limit }).replace(' ', '\u00A0'),
++        ].join(', ')}
+       >
+-        {isFree ? (
+-          <span
+-            className="flex"
+-            style={{ color: 'rgb(var(--color-accent-400))' }}
+-            aria-hidden="true"
+-          >
+-            <SparklesIcon className="h-[26px] w-[26px]" />
+-          </span>
++        {!isFree && trialInfo.price_kopeks > 0 && !canAfford ? (
++          <Link to="/balance" className="wb-cta">
++            {t('subscription.trial.topUpToActivate')}
++          </Link>
+         ) : (
+-          <span
+-            className="flex"
+-            style={{ color: 'rgb(var(--color-urgent-400))' }}
+-            aria-hidden="true"
++          <button
++            type="button"
++            onClick={activate}
++            disabled={activateTrialMutation.isPending}
++            className="wb-cta"
+           >
+-            <BoltIcon className="h-[26px] w-[26px]" />
+-          </span>
++            {activateTrialMutation.isPending
++              ? t('common.loading')
++              : isFree || trialInfo.price_kopeks <= 0
++                ? wbText('turnOn')
++                : t('subscription.trial.payAndActivate')}
++          </button>
+         )}
+-        {/* Glow effect */}
+-        <div
+-          className="absolute inset-[-1px] animate-trial-glow rounded-2xl"
+-          style={{
+-            boxShadow: isFree
+-              ? '0 0 20px rgba(var(--color-accent-400), 0.15)'
+-              : '0 0 20px rgba(255,184,0,0.12)',
+-          }}
+-          aria-hidden="true"
+-        />
+-      </div>
+-
+-      {/* Title */}
+-      <h2 className="mb-1.5 text-[22px] font-bold tracking-tight text-dark-50">
+-        {isFree ? t('dashboard.trialOffer.freeTitle') : t('dashboard.trialOffer.paidTitle')}
+-      </h2>
+-      <p className="mb-5 text-sm text-dark-400">
+-        {isFree ? t('dashboard.trialOffer.freeDesc') : t('dashboard.trialOffer.paidDesc')}
+-      </p>
+-
+-      {/* Price tag for paid trial */}
+-      {!isFree && trialInfo.price_rubles > 0 && (
+-        <div
+-          className="mb-5 inline-flex items-baseline gap-1 rounded-xl px-5 py-2"
+-          style={{
+-            background: 'rgba(255,184,0,0.08)',
+-            border: '1px solid rgba(255,184,0,0.15)',
+-          }}
+-        >
+-          <span
+-            className="text-[32px] font-extrabold leading-none tracking-tight"
+-            style={{ color: 'rgb(var(--color-urgent-400))' }}
+-          >
+-            {trialInfo.price_rubles.toFixed(0)}
+-          </span>
+-          <span
+-            className="text-base font-semibold opacity-70"
+-            style={{ color: 'rgb(var(--color-urgent-400))' }}
+-          >
+-            {currencySymbol}
+-          </span>
+-        </div>
+-      )}
+-
+-      {/* Trial stats */}
+-      <div className="mb-7 flex justify-center gap-8">
+-        {[
+-          { value: String(trialInfo.duration_days), label: t('subscription.trial.days') },
+-          {
+-            value: trialInfo.traffic_limit_gb === 0 ? '∞' : String(trialInfo.traffic_limit_gb),
+-            label: t('common.units.gb'),
+-          },
+-          {
+-            value: trialInfo.device_limit === 0 ? '∞' : String(trialInfo.device_limit),
+-            label: t('subscription.trial.devices'),
+-          },
+-        ].map((stat, i) => (
+-          <div key={i} className="text-center">
+-            <div className="text-4xl font-extrabold leading-none tracking-tight text-dark-50">
+-              {stat.value}
+-            </div>
+-            <div className="mt-1 text-xs font-medium text-dark-400">{stat.label}</div>
+-          </div>
+-        ))}
+-      </div>
++      </WbPlan>
+ 
+       {/* Balance info for paid trial */}
+       {!isFree && trialInfo.price_rubles > 0 && (
+-        <div
+-          className="mb-4 space-y-2 rounded-xl p-4 text-left"
+-          style={{ background: g.innerBg, border: `1px solid ${g.innerBorder}` }}
+-        >
++        <div className="wb-panel space-y-2">
+           <div className="flex items-center justify-between">
+             <span className="text-sm text-dark-400">{t('balance.currentBalance')}</span>
+             <span
+@@ -201,67 +87,14 @@ export default function TrialOfferCard({
+         </div>
+       )}
+ 
+-      {/* Error */}
+       {trialError && (
+-        <div className="mb-4 rounded-xl border border-error-500/30 bg-error-500/10 p-3 text-center text-sm text-error-400">
++        <div
++          className="rounded-xl border border-error-500/30 bg-error-500/10 p-3 text-center text-sm text-error-400"
++          role="alert"
++        >
+           {trialError}
+         </div>
+       )}
+-
+-      {/* CTA Button */}
+-      {!isFree && trialInfo.price_kopeks > 0 ? (
+-        canAfford ? (
+-          <button
+-            onClick={() => !activateTrialMutation.isPending && activateTrialMutation.mutate()}
+-            disabled={activateTrialMutation.isPending}
+-            className="w-full rounded-[14px] py-4 text-base font-bold tracking-tight transition-all duration-300 disabled:opacity-50"
+-            style={{
+-              background: 'linear-gradient(135deg, #FFB800, #FF8C42)',
+-              color: '#1a1200',
+-              boxShadow: '0 4px 20px rgba(255,184,0,0.2)',
+-            }}
+-          >
+-            {activateTrialMutation.isPending
+-              ? t('common.loading')
+-              : t('subscription.trial.payAndActivate')}
+-          </button>
+-        ) : (
+-          <Link
+-            to="/balance"
+-            className="block w-full rounded-[14px] py-4 text-center text-base font-bold tracking-tight transition-all duration-300"
+-            style={{
+-              background: 'linear-gradient(135deg, #FFB800, #FF8C42)',
+-              color: '#1a1200',
+-              boxShadow: '0 4px 20px rgba(255,184,0,0.2)',
+-            }}
+-          >
+-            {t('subscription.trial.topUpToActivate')}
+-          </Link>
+-        )
+-      ) : (
+-        <button
+-          onClick={() => !activateTrialMutation.isPending && activateTrialMutation.mutate()}
+-          disabled={activateTrialMutation.isPending}
+-          className="w-full rounded-[14px] py-4 text-base font-bold tracking-tight transition-all duration-300 disabled:opacity-50"
+-          style={
+-            isDark
+-              ? {
+-                  background:
+-                    'linear-gradient(135deg, rgba(var(--color-accent-400), 0.12) 0%, rgba(var(--color-accent-400), 0.04) 100%)',
+-                  border: '1px solid rgba(var(--color-accent-400), 0.25)',
+-                  color: '#fff',
+-                }
+-              : {
+-                  background:
+-                    'linear-gradient(135deg, rgb(var(--color-accent-400)), rgb(var(--color-accent-500)))',
+-                  color: '#0a2a1e',
+-                  boxShadow: '0 4px 20px rgba(var(--color-accent-400), 0.25)',
+-                }
+-          }
+-        >
+-          {activateTrialMutation.isPending ? t('common.loading') : t('subscription.trial.activate')}
+-        </button>
+-      )}
+-    </div>
++    </>
+   );
+ }
+diff --git a/src/components/data-display/Card/Card.tsx b/src/components/data-display/Card/Card.tsx
+index d4e57dd..041d973 100644
+--- a/src/components/data-display/Card/Card.tsx
++++ b/src/components/data-display/Card/Card.tsx
+@@ -9,11 +9,10 @@ import { buttonTap, buttonHover, springTransition } from '@/components/motion/tr
+ const cardVariants = cva(
+   [
+     'relative overflow-hidden',
+-    'border border-dark-700/40 bg-dark-900/70',
++    'border border-[color:var(--wb-card-border)] bg-[color:var(--wb-card)]',
+     'rounded-[var(--bento-radius)]',
+     'transition-[border-color,background-color,box-shadow,transform,opacity] duration-200',
+-    // Glass border inset
+-    'shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)]',
++    '[box-shadow:var(--wb-card-shadow)]',
+   ],
+   {
+     variants: {
+@@ -30,11 +29,7 @@ const cardVariants = cva(
+         outline: 'bg-transparent',
+       },
+       interactive: {
+-        true: [
+-          'cursor-pointer',
+-          'hover:border-dark-600/50 hover:bg-dark-800/60',
+-          'active:scale-[0.98]',
+-        ],
++        true: ['cursor-pointer', 'hover:border-accent-400/50', 'active:scale-[0.98]'],
+         false: '',
+       },
+       glow: {
+diff --git a/src/components/layout/AppShell/AppHeader.tsx b/src/components/layout/AppShell/AppHeader.tsx
+index 9e2c81f..b90d221 100644
+--- a/src/components/layout/AppShell/AppHeader.tsx
++++ b/src/components/layout/AppShell/AppHeader.tsx
+@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils';
+ import LanguageSwitcher from '@/components/LanguageSwitcher';
+ import TicketNotificationBell from '@/components/TicketNotificationBell';
+ import { LogoutButton } from './LogoutButton';
++import { WbMark } from '@/whitebird/WbMark';
+ 
+ // Icons
+ import {
+@@ -45,7 +46,6 @@ import {
+ } from './icons';
+ 
+ const FALLBACK_NAME = import.meta.env.VITE_APP_NAME || 'Cabinet';
+-const FALLBACK_LOGO = import.meta.env.VITE_APP_LOGO || 'V';
+ 
+ import type { TelegramPlatform } from '@/hooks/useTelegramSDK';
+ 
+@@ -108,7 +108,6 @@ export function AppHeader({
+   });
+ 
+   const appName = branding ? branding.name : FALLBACK_NAME;
+-  const logoLetter = branding?.logo_letter || FALLBACK_LOGO;
+   const hasCustomLogo = branding?.has_custom_logo || false;
+   const logoUrl = branding ? brandingApi.getLogoUrl(branding) : null;
+ 
+@@ -188,14 +187,14 @@ export function AppHeader({
+               onClick={() => setMobileMenuOpen(false)}
+               className={cn('flex flex-shrink-0 items-center gap-2.5', !appName && 'mr-4')}
+             >
+-              <div className="relative flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-linear-lg border border-dark-700/50 bg-dark-800/80 shadow-md">
++              <div className="relative flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-full">
+                 <span
+                   className={cn(
+                     'absolute text-lg font-bold text-accent-400 transition-opacity duration-200',
+                     hasCustomLogo && logoLoaded ? 'opacity-0' : 'opacity-100',
+                   )}
+                 >
+-                  {logoLetter}
++                  <WbMark className="h-10 w-10" />
+                 </span>
+                 {hasCustomLogo && logoUrl && (
+                   <img
+diff --git a/src/components/layout/AppShell/AppShell.tsx b/src/components/layout/AppShell/AppShell.tsx
+index 2426345..020f7c3 100644
+--- a/src/components/layout/AppShell/AppShell.tsx
++++ b/src/components/layout/AppShell/AppShell.tsx
+@@ -42,6 +42,7 @@ import { MobileBottomNav } from './MobileBottomNav';
+ import { isMobileNavScreen, mobileNavItems } from './mobileNavRoutes';
+ import { AppHeader } from './AppHeader';
+ import { LogoutButton } from './LogoutButton';
++import { WbMark } from '@/whitebird/WbMark';
+ import { useBackgroundConsumer } from '@/components/backgrounds/BackgroundHost';
+ 
+ interface AppShellProps {
+@@ -60,7 +61,7 @@ export function AppShell({ children }: AppShellProps) {
+   const { toggleTheme, isDark } = useTheme();
+ 
+   // Extracted hooks
+-  const { appName, logoLetter, hasCustomLogo, logoUrl } = useBranding();
++  const { appName, hasCustomLogo, logoUrl } = useBranding();
+   const { referralEnabled, wheelEnabled, hasContests, hasPolls, giftEnabled } = useFeatureFlags();
+   const { lite } = useLiteMode();
+   useScrollRestoration();
+@@ -89,6 +90,15 @@ export function AppShell({ children }: AppShellProps) {
+     resetVirtualKeyboard();
+   }, [location.pathname]);
+ 
++  // whitebird: крупный шрифт и круглые кнопки — для покупателя, админка остаётся компактной
++  const isAdminArea = location.pathname.startsWith('/admin');
++  useEffect(() => {
++    document.documentElement.dataset.wbArea = isAdminArea ? 'admin' : 'user';
++    return () => {
++      delete document.documentElement.dataset.wbArea;
++    };
++  }, [isAdminArea]);
++
+   // Нижняя панель живёт только на экранах своих кнопок; на остальных её нет и
+   // место под неё не резервируется (data-mobile-nav="off" → --mobile-nav-clearance).
+   const navItems = mobileNavItems({ wheelEnabled, referralEnabled, lite });
+@@ -187,14 +197,14 @@ export function AppShell({ children }: AppShellProps) {
+             className="flex shrink-0 items-center gap-2.5 justify-self-start"
+             onClick={handleNavClick}
+           >
+-            <div className="relative flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg bg-dark-800">
++            <div className="relative flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-full">
+               <span
+                 className={cn(
+                   'absolute text-sm font-bold text-accent-400 transition-opacity duration-200',
+                   hasCustomLogo && isLogoPreloaded() ? 'opacity-0' : 'opacity-100',
+                 )}
+               >
+-                {logoLetter}
++                <WbMark className="h-8 w-8" />
+               </span>
+               {hasCustomLogo && logoUrl && (
+                 <img
+diff --git a/src/components/layout/AppShell/MobileBottomNav.tsx b/src/components/layout/AppShell/MobileBottomNav.tsx
+index fc7bde4..4326b8c 100644
+--- a/src/components/layout/AppShell/MobileBottomNav.tsx
++++ b/src/components/layout/AppShell/MobileBottomNav.tsx
+@@ -43,9 +43,7 @@ export function MobileBottomNav({ items, isMenuOpen = false }: MobileBottomNavPr
+   return (
+     <nav
+       className={cn(
+-        'fixed z-50 transition-all duration-200 lg:hidden',
+-        'bg-dark-900/95 backdrop-blur-linear',
+-        'border border-dark-700/30',
++        'wb-bottom-nav fixed z-50 border transition-all duration-200 lg:hidden',
+         isKeyboardOpen || isMenuOpen ? HIDDEN_UNDER_KEYBOARD : 'opacity-100',
+       )}
+       style={{
+@@ -57,9 +55,6 @@ export function MobileBottomNav({ items, isMenuOpen = false }: MobileBottomNavPr
+         // справа около 59pt, панель не должна уходить под чёлку и углы.
+         left: 'max(16px, env(safe-area-inset-left, 0px))',
+         right: 'max(16px, env(safe-area-inset-right, 0px))',
+-        borderRadius: 'var(--bento-radius, 24px)',
+-        padding: '8px 4px',
+-        boxShadow: '0 4px 30px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.05) inset',
+       }}
+     >
+       <div className="flex justify-around">
+@@ -70,24 +65,21 @@ export function MobileBottomNav({ items, isMenuOpen = false }: MobileBottomNavPr
+               key={item.path}
+               to={item.path}
+               onClick={handleNavClick}
+-              className={cn(
+-                // На 360 пяти пунктам достаётся по ~64 px: при px-3 подпись
+-                // «Колесо удачи» заходила на соседа. Боковых полей нет (подсветка —
+-                // по всему пункту), подпись короткая (navShort), а если и она не
+-                // влезла — многоточие, не наезд.
+-                'relative flex min-w-0 flex-1 flex-col items-center justify-center rounded-2xl px-0 py-2.5 transition-all duration-200',
+-                isActive(item.path) ? 'text-accent-400' : 'text-dark-400 hover:text-dark-200',
+-              )}
++              // Боковых полей нет, подпись короткая (navShort): на 360 пяти пунктам
++              // достаётся по ~64 px. Не влезла — многоточие, не наезд.
++              className={cn('wb-nav-item', isActive(item.path) && 'wb-nav-item-active')}
+             >
+-              {isActive(item.path) && (
+-                <motion.div
+-                  layoutId="bottom-nav-active"
+-                  className="absolute inset-0 rounded-2xl bg-accent-500/15"
+-                  transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+-                />
+-              )}
+-              <Icon className="relative z-10 h-5 w-5" />
+-              <span className="relative z-10 mt-1 max-w-full truncate text-2xs">
++              <span className="wb-nav-icon">
++                {isActive(item.path) && (
++                  <motion.span
++                    layoutId="bottom-nav-active"
++                    className="wb-nav-dot"
++                    transition={{ type: 'spring', stiffness: 500, damping: 34 }}
++                  />
++                )}
++                <Icon className="relative z-10 h-[22px] w-[22px]" />
++              </span>
++              <span className="wb-nav-label">
+                 {t(`navShort.${item.key}`, { defaultValue: t(`nav.${item.key}`) })}
+               </span>
+             </Link>
+diff --git a/src/components/motion/transitions.ts b/src/components/motion/transitions.ts
+index 8480b77..5639b68 100644
+--- a/src/components/motion/transitions.ts
++++ b/src/components/motion/transitions.ts
+@@ -88,8 +88,9 @@ export const buttonTap = {
+   scale: 0.98,
+ };
+ 
++// whitebird: при наведении ничего не подпрыгивает
+ export const buttonHover = {
+-  scale: 1.02,
++  scale: 1,
+ };
+ 
+ // Sheet/drawer slide up from bottom
+diff --git a/src/components/primitives/Button/Button.variants.ts b/src/components/primitives/Button/Button.variants.ts
+index 1d4c98f..537340f 100644
+--- a/src/components/primitives/Button/Button.variants.ts
++++ b/src/components/primitives/Button/Button.variants.ts
+@@ -4,7 +4,7 @@ export const buttonVariants = cva(
+   // Base styles
+   [
+     'inline-flex items-center justify-center gap-2',
+-    'font-medium transition-all duration-200',
++    'font-bold transition-all duration-200',
+     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/50 focus-visible:ring-offset-2 focus-visible:ring-offset-dark-950',
+     'disabled:pointer-events-none disabled:opacity-50',
+     'select-none',
+@@ -12,12 +12,7 @@ export const buttonVariants = cva(
+   {
+     variants: {
+       variant: {
+-        primary: [
+-          'bg-accent-500 text-on-accent',
+-          'hover:bg-accent-600',
+-          'active:bg-accent-700',
+-          'shadow-linear-sm hover:shadow-linear',
+-        ],
++        primary: ['bg-accent-500 text-on-accent', 'hover:bg-accent-600', 'active:bg-accent-700'],
+         secondary: [
+           'bg-dark-800/80 text-dark-100',
+           'border border-dark-700/50',
+@@ -43,12 +38,12 @@ export const buttonVariants = cva(
+         ],
+       },
+       size: {
+-        sm: 'h-8 px-3 text-sm rounded-linear',
+-        md: 'h-10 px-4 text-sm rounded-linear',
+-        lg: 'h-12 px-6 text-base rounded-linear-lg',
+-        icon: 'h-10 w-10 rounded-linear',
+-        'icon-sm': 'h-8 w-8 rounded-linear',
+-        'icon-lg': 'h-12 w-12 rounded-linear-lg',
++        sm: 'h-9 px-4 text-sm rounded-full',
++        md: 'h-12 px-5 text-[15px] rounded-full lg:h-11',
++        lg: 'h-14 px-6 text-base rounded-full',
++        icon: 'h-10 w-10 rounded-full',
++        'icon-sm': 'h-8 w-8 rounded-full',
++        'icon-lg': 'h-12 w-12 rounded-full',
+       },
+       fullWidth: {
+         true: 'w-full',
+diff --git a/src/components/subscription/PurchaseCTAButton.tsx b/src/components/subscription/PurchaseCTAButton.tsx
+index a539138..1559aee 100644
+--- a/src/components/subscription/PurchaseCTAButton.tsx
++++ b/src/components/subscription/PurchaseCTAButton.tsx
+@@ -107,7 +107,7 @@ export default function PurchaseCTAButton({
+           className="relative flex items-center justify-between rounded-[14px] px-5 py-4 transition-colors duration-300"
+           style={{
+             background: isExpired
+-              ? 'linear-gradient(135deg, rgba(255,59,92,0.08), rgba(255,107,53,0.06))'
++              ? 'rgba(var(--color-critical-500), 0.08)'
+               : 'linear-gradient(135deg, rgba(var(--color-accent-400), 0.08), rgba(var(--color-accent-400), 0.06))',
+           }}
+         >
+@@ -118,7 +118,7 @@ export default function PurchaseCTAButton({
+               className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl"
+               style={{
+                 background: isExpired
+-                  ? 'rgba(255,59,92,0.12)'
++                  ? 'rgba(var(--color-critical-500), 0.12)'
+                   : 'rgba(var(--color-accent-400), 0.12)',
+                 color: accentColor,
+               }}
+diff --git a/src/components/subscription/SubscriptionListCard.tsx b/src/components/subscription/SubscriptionListCard.tsx
+index 98fcbd0..ea34a94 100644
+--- a/src/components/subscription/SubscriptionListCard.tsx
++++ b/src/components/subscription/SubscriptionListCard.tsx
+@@ -134,20 +134,20 @@ export default function SubscriptionListCard({
+ 
+   const borderColor =
+     isTrial || isLimitedStatus
+-      ? 'rgba(251,191,36,0.2)'
++      ? 'rgba(var(--color-urgent-400), 0.2)'
+       : isExpired
+-        ? 'rgba(255,59,92,0.15)'
++        ? 'rgba(var(--color-critical-500), 0.15)'
+         : g.cardBorder;
+ 
+   const bgColor =
+     isTrial || isLimitedStatus
+       ? isDark
+-        ? 'rgba(251,191,36,0.04)'
+-        : 'rgba(251,191,36,0.03)'
++        ? 'rgba(var(--color-urgent-400), 0.04)'
++        : 'rgba(var(--color-urgent-400), 0.03)'
+       : isExpired
+         ? isDark
+-          ? 'rgba(255,59,92,0.04)'
+-          : 'rgba(255,59,92,0.03)'
++          ? 'rgba(var(--color-critical-500), 0.04)'
++          : 'rgba(var(--color-critical-500), 0.03)'
+         : g.cardBg;
+ 
+   const footer = connect
+@@ -163,7 +163,7 @@ export default function SubscriptionListCard({
+   // вложенные кнопки невалидны и ведут себя в браузерах непредсказуемо.
+   return (
+     <div
+-      className="overflow-hidden rounded-2xl border transition-all duration-200 hover:scale-[1.01] active:scale-[0.99]"
++      className="overflow-hidden rounded-2xl border transition-all duration-200 active:scale-[0.99]"
+       style={{ background: bgColor, borderColor }}
+     >
+       <button onClick={handleClick} className="w-full p-4 text-left">
+diff --git a/src/components/subscription/purchase/TariffPickerGrid.tsx b/src/components/subscription/purchase/TariffPickerGrid.tsx
+index 8b14010..8acecc5 100644
+--- a/src/components/subscription/purchase/TariffPickerGrid.tsx
++++ b/src/components/subscription/purchase/TariffPickerGrid.tsx
+@@ -10,6 +10,7 @@ import { getGlassColors } from '../../../utils/glassTheme';
+ import { ArrowDownIcon, DevicesIcon, GiftIcon, RestartIcon } from '@/components/icons';
+ import type { Tariff, Subscription, PurchaseOptions } from '../../../types';
+ import { tariffAction, type TariffActionKind } from './tariffAction';
++import { trimZeroCents } from '@/whitebird/strings';
+ 
+ /** Подпись кнопки для действий, которые ведут в один и тот же сценарий выбора. */
+ const TARIFF_ACTION_LABEL: Record<Exclude<TariffActionKind, 'current-daily' | 'switch'>, string> = {
+@@ -150,7 +151,9 @@ export function TariffPickerGrid({
+             return (
+               <div
+                 key={tariff.id}
+-                className={`bento-card-hover p-5 text-left transition-all ${
++                className={`bento-card-hover wb-tariff text-left ${
++                  tariff.is_highlighted && !isCurrentTariff ? 'wb-tariff-best' : ''
++                } ${
+                   isCurrentTariff
+                     ? 'bento-card-glow border-accent-500'
+                     : tariff.is_highlighted
+@@ -160,46 +163,35 @@ export function TariffPickerGrid({
+                       : ''
+                 }`}
+               >
++                {/* whitebird: крупное имя и цена, свойства плашками */}
+                 {tariff.is_highlighted && !isCurrentTariff && <BestValueBadge className="mb-2" />}
+-                <div className="mb-3 flex items-start justify-between">
+-                  <div>
+-                    <div className="text-lg font-semibold text-dark-100">{tariff.name}</div>
+-                    {tariff.description && (
+-                      <div className="mt-1 whitespace-pre-line text-sm text-dark-400">
+-                        {tariff.description}
+-                      </div>
+-                    )}
++                {isCurrentTariff && (
++                  <span className="wb-eyebrow">{t('subscription.currentTariff')}</span>
++                )}
++                <div className="wb-tariff-name">{tariff.name}</div>
++                {tariff.description && <div className="wb-tariff-text">{tariff.description}</div>}
++                <div className="wb-chips">
++                  <div className="wb-chip">
++                    <ArrowDownIcon className="h-4 w-4" />
++                    <span>{tariffTrafficLabel(tariff.traffic_limit_gb, t)}</span>
+                   </div>
+-                  {isCurrentTariff && (
+-                    <span className="badge-success text-xs">{t('subscription.currentTariff')}</span>
+-                  )}
+-                </div>
+-                <div className="flex flex-wrap gap-4 text-sm">
+-                  <div className="flex items-center gap-1.5">
+-                    <ArrowDownIcon className="h-4 w-4 text-accent-400" />
+-                    <span className="font-medium text-dark-200">
+-                      {tariffTrafficLabel(tariff.traffic_limit_gb, t)}
+-                    </span>
+-                  </div>
+-                  <div className="flex items-center gap-1.5">
+-                    <DevicesIcon className="h-4 w-4 text-dark-400" />
+-                    <span className="text-dark-300">
++                  <div className="wb-chip">
++                    <DevicesIcon className="h-4 w-4" />
++                    <span>
+                       {tariff.device_limit === 0
+                         ? '∞'
+                         : t('subscription.devices', { count: tariff.device_limit })}
+                     </span>
+                   </div>
+                   {tariff.traffic_reset_mode && tariff.traffic_reset_mode !== 'NO_RESET' && (
+-                    <div className="flex items-center gap-1.5">
+-                      <RestartIcon className="h-4 w-4 text-dark-400" />
+-                      <span className="text-dark-300">
+-                        {t(`subscription.trafficReset.${tariff.traffic_reset_mode}`)}
+-                      </span>
++                    <div className="wb-chip">
++                      <RestartIcon className="h-4 w-4" />
++                      <span>{t(`subscription.trafficReset.${tariff.traffic_reset_mode}`)}</span>
+                     </div>
+                   )}
+                 </div>
+                 {/* Price info */}
+-                <div className="mt-3 border-t border-dark-700/50 pt-3 text-sm text-dark-400">
++                <div className="wb-tariff-price">
+                   {(() => {
+                     const promoDaily = dailyPriceQuote(tariff, applyPromoDiscount);
+                     if (promoDaily) {
+@@ -236,10 +228,10 @@ export function TariffPickerGrid({
+                       );
+                       return (
+                         <span className="flex flex-wrap items-center gap-2">
+-                          <span>{t('subscription.from')}</span>
+                           <span className="font-medium text-accent-400">
+-                            {formatPrice(promoPeriod.price)}
++                            {trimZeroCents(formatPrice(promoPeriod.price))}
+                           </span>
++                          <span>/ {firstPeriod.label}</span>
+                           {promoPeriod.original && promoPeriod.original > promoPeriod.price && (
+                             <span className="text-xs text-dark-500 line-through">
+                               {formatPrice(promoPeriod.original)}
+@@ -276,7 +268,7 @@ export function TariffPickerGrid({
+                   ) : action === 'switch' ? (
+                     <button
+                       onClick={() => onSwitchTariff(tariff.id)}
+-                      className="btn-secondary flex-1 py-2 text-sm"
++                      className="btn-secondary flex-1"
+                       aria-label={
+                         switchSelection
+                           ? `${tariff.name}: ${t('subscription.switchTariff.choose')}`
+@@ -290,10 +282,7 @@ export function TariffPickerGrid({
+                       )}
+                     </button>
+                   ) : (
+-                    <button
+-                      onClick={() => onSelectTariff(tariff)}
+-                      className="btn-primary flex-1 py-2 text-sm"
+-                    >
++                    <button onClick={() => onSelectTariff(tariff)} className="btn-primary flex-1">
+                       {t(TARIFF_ACTION_LABEL[action])}
+                     </button>
+                   )}
+diff --git a/src/components/subscription/purchase/TariffPurchaseForm.tsx b/src/components/subscription/purchase/TariffPurchaseForm.tsx
+index 4d1b50b..2aabed1 100644
+--- a/src/components/subscription/purchase/TariffPurchaseForm.tsx
++++ b/src/components/subscription/purchase/TariffPurchaseForm.tsx
+@@ -21,6 +21,7 @@ import { pickBestValue } from '../../../utils/bestValue';
+ import InsufficientBalancePrompt from '../../InsufficientBalancePrompt';
+ import type { Tariff, TariffPeriod } from '../../../types';
+ import { BestValueBadge, bestValueFrame } from '../BestValueBadge';
++import { trimZeroCents } from '@/whitebird/strings';
+ 
+ // ──────────────────────────────────────────────────────────────────
+ // TariffPurchaseForm
+@@ -550,14 +551,14 @@ export function TariffPurchaseForm({
+   return (
+     <div ref={ref} className="space-y-6">
+       <div className="flex items-center justify-between gap-2">
+-        <h3 className="min-w-0 truncate text-lg font-medium text-dark-100">{tariff.name}</h3>
++        <h3 className="wb-form-title min-w-0 truncate text-dark-100">{tariff.name}</h3>
+         <button onClick={onBack} className="shrink-0 text-dark-400 hover:text-dark-200">
+           ← {t('common.back')}
+         </button>
+       </div>
+ 
+       {/* Tariff Info */}
+-      <div className="rounded-xl bg-dark-800/50 p-4">
++      <div className="wb-panel">
+         <div className="flex flex-wrap gap-4 text-sm">
+           <div>
+             <span className="text-dark-500">{t('subscription.traffic')}:</span>
+@@ -821,7 +822,7 @@ export function TariffPurchaseForm({
+                         setSelectedTariffPeriod(period);
+                         setUseCustomDays(false);
+                       }}
+-                      className={`relative rounded-xl p-4 text-left transition-all ${
++                      className={`wb-period relative rounded-xl p-4 text-left transition-all ${isSelectedPeriod ? 'wb-period-on' : ''} ${
+                         period.is_highlighted
+                           ? `${bestValueFrame(isSelectedPeriod)} ${isSelectedPeriod ? 'bg-accent-500/10' : 'bg-dark-800/50'}`
+                           : isSelectedPeriod
+@@ -847,17 +848,17 @@ export function TariffPurchaseForm({
+                           целиком «₽» уезжал на свою строку. */}
+                       <div className="flex flex-wrap items-center gap-x-2">
+                         <span className="whitespace-nowrap font-medium text-accent-400">
+-                          {formatPrice(displayPrice)}
++                          {trimZeroCents(formatPrice(displayPrice))}
+                         </span>
+                         {displayOriginal && displayOriginal > displayPrice && (
+                           <span className="whitespace-nowrap text-sm text-dark-500 line-through">
+-                            {formatPrice(displayOriginal)}
++                            {trimZeroCents(formatPrice(displayOriginal))}
+                           </span>
+                         )}
+                       </div>
+                       {displayPerMonth !== null && (
+                         <div className="mt-1 text-xs text-dark-500">
+-                          {formatPrice(displayPerMonth)}/{t('subscription.month')}
++                          {trimZeroCents(formatPrice(displayPerMonth))}/{t('subscription.month')}
+                         </div>
+                       )}
+                     </button>
+@@ -1078,7 +1079,7 @@ export function TariffPurchaseForm({
+ 
+           {/* Summary & Purchase */}
+           {(selectedTariffPeriod || useCustomDays) && (
+-            <div className="rounded-xl bg-dark-800/50 p-5">
++            <div className="wb-ticket">
+               {(() => {
+                 const customQuote = customDaysPrice(tariff, customDays);
+                 const basePeriodPrice = useCustomDays
+@@ -1122,8 +1123,9 @@ export function TariffPurchaseForm({
+                             </PurchasePrice>
+                           </span>
+                         </div>
+-                        {(tariff.device_price_kopeks != null ||
+-                          deviceQuote?.device_selection.selectable) && (
++                        {/* whitebird: строку устройств показываем, только если их можно выбрать или за них есть доплата */}
++                        {(deviceQuote?.device_selection.selectable ||
++                          (deviceQuote?.devices_cost_kopeks ?? 0) > 0) && (
+                           <div className="flex justify-between gap-3">
+                             <span>
+                               {t('subscription.extraDevices')} (
+@@ -1235,7 +1237,7 @@ export function TariffPurchaseForm({
+                       </div>
+                     )}
+ 
+-                    <div className="mb-4 border-t border-dark-700/50 pt-3">
++                    <div className="wb-ticket-cut mb-4 border-t border-dark-700/50 pt-3">
+                       <div className="flex items-center justify-between gap-3">
+                         <span className="font-medium text-dark-100">{t('subscription.total')}</span>
+                         <span
+diff --git a/src/hooks/useTrafficZone.ts b/src/hooks/useTrafficZone.ts
+index 298367a..b7dfd72 100644
+--- a/src/hooks/useTrafficZone.ts
++++ b/src/hooks/useTrafficZone.ts
+@@ -1,6 +1,8 @@
+ import { useMemo } from 'react';
+-import { getTrafficZone, TrafficColorKey } from '../utils/trafficZone';
+-import { useThemeColors } from './useThemeColors';
++import { getTrafficZone, type TrafficColorKey } from '../utils/trafficZone';
++import { computeThemeCssVars, useThemeColors } from './useThemeColors';
++import { useTheme } from './useTheme';
++import { rgbToHex } from '../utils/colorConversion';
+ import type { ThemeColors } from '../types/theme';
+ 
+ const FALLBACKS: Record<TrafficColorKey, string> = {
+@@ -17,11 +19,17 @@ const COLOR_MAP: Record<TrafficColorKey, keyof ThemeColors> = {
+ 
+ export function useTrafficZone(percent: number) {
+   const { colors } = useThemeColors();
++  const { isDark } = useTheme();
+   const zone = useMemo(() => getTrafficZone(percent), [percent]);
+   const mainHex = useMemo(() => {
+     const key = zone.colorKey;
+-    return colors[COLOR_MAP[key]] || FALLBACKS[key];
+-  }, [zone.colorKey, colors]);
++    if (!colors[COLOR_MAP[key]]) return FALLBACKS[key];
++    // whitebird: этим цветом пишут подписи, поэтому берём читаемый оттенок темы,
++    // а не сам акцент: тёмно-синий на тёмной карточке не видно
++    const triplet = computeThemeCssVars(colors)[`--color-${key}-${isDark ? 400 : 700}`];
++    const [r, g, b] = triplet.split(',').map(Number);
++    return rgbToHex(r, g, b);
++  }, [zone.colorKey, colors, isDark]);
+ 
+   return { ...zone, mainHex, colors };
+ }
+diff --git a/src/pages/Balance.tsx b/src/pages/Balance.tsx
+index 1a2a430..597f1a7 100644
+--- a/src/pages/Balance.tsx
++++ b/src/pages/Balance.tsx
+@@ -18,6 +18,8 @@ import { staggerContainer, staggerItem } from '@/components/motion/transitions';
+ import { isPaidStatus, isFailedStatus } from '../utils/paymentStatus';
+ import { transactionTypeBadge, transactionTypeLabelKey } from '../utils/transactionType';
+ import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton';
++import { WbPlan } from '@/whitebird/WbPlan';
++import { trimZeroCents } from '@/whitebird/strings';
+ 
+ export default function Balance() {
+   const { t } = useTranslation();
+@@ -182,13 +184,13 @@ export default function Balance() {
+           decoration (DESIGN.md Tunable-but-Scarce Rule) and read as the
+           SaaS hero-metric template. */}
+       <motion.div variants={staggerItem}>
+-        <Card>
+-          <div className="mb-2 text-sm text-dark-400">{t('balance.currentBalance')}</div>
+-          <div className="text-4xl font-bold text-dark-50 sm:text-5xl">
+-            {formatAmount(balanceData?.balance_rubles || 0)}
+-            <span className="ml-2 text-2xl text-dark-400">{currencySymbol}</span>
+-          </div>
+-        </Card>
++        {/* whitebird: та же плитка, что у подписки */}
++        <WbPlan
++          label={t('balance.currentBalance')}
++          value={trimZeroCents(
++            `${formatAmount(balanceData?.balance_rubles || 0)}\u00A0${currencySymbol}`,
++          )}
++        />
+       </motion.div>
+ 
+       {/* Promo Code Section */}
+diff --git a/src/pages/Dashboard.tsx b/src/pages/Dashboard.tsx
+index 0229a1f..75359b0 100644
+--- a/src/pages/Dashboard.tsx
++++ b/src/pages/Dashboard.tsx
+@@ -28,6 +28,11 @@ import { API } from '../config/constants';
+ import { ChevronRightIcon, StarIcon } from '@/components/icons';
+ import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton';
+ import { safeLocal } from '../utils/safeStorage';
++import { wbText } from '@/whitebird/strings';
++import { fromListItem } from '@/whitebird/fromListItem';
++
++// whitebird: бейдж промогруппы на главной
++const WB_SHOW_PROMO_BADGE = false as boolean;
+ 
+ export default function Dashboard() {
+   const { t } = useTranslation();
+@@ -169,7 +174,8 @@ export default function Dashboard() {
+   } | null>(null);
+ 
+   const refreshTrafficMutation = useMutation({
+-    mutationFn: () => subscriptionApi.refreshTraffic(subscription?.id),
++    mutationFn: () =>
++      subscriptionApi.refreshTraffic(subscription?.id ?? multiSubData?.subscriptions[0]?.id),
+     onSuccess: (data) => {
+       setTrafficData({
+         traffic_used_gb: data.traffic_used_gb,
+@@ -299,16 +305,28 @@ export default function Dashboard() {
+ 
+   const userName = displayName(user);
+ 
++  // whitebird: единственная подписка в мультитарифе показывается тем же блоком
++  const soleItem =
++    isMultiTariff && multiSubData?.subscriptions.length === 1
++      ? multiSubData.subscriptions[0]
++      : null;
++  const soleSubscription =
++    soleItem &&
++    (soleItem.status === 'active' || soleItem.status === 'trial') &&
++    !soleItem.requires_tariff_selection
++      ? fromListItem(soleItem)
++      : null;
++
+   return (
+-    <div className="space-y-6">
++    <div className="wb-stack wb-home">
+       {/* Header */}
+       <div data-onboarding="welcome">
+         <h1 className="text-2xl font-bold text-dark-50 sm:text-3xl">
+-          {userName ? t('dashboard.welcome', { name: userName }) : t('dashboard.welcomeNoName')}
++          {userName ? wbText('hello', { name: userName }) : wbText('helloNoName')}
+         </h1>
+-        <div className="mt-1 flex flex-wrap items-center gap-2">
+-          <p className="text-dark-400">{t('dashboard.yourSubscription')}</p>
+-          {promoGroupData?.group_name && (
++        <div className="flex flex-wrap items-center gap-2">
++          {/* whitebird: подпись «Ваша подписка» и бейдж промогруппы скрыты */}
++          {WB_SHOW_PROMO_BADGE && promoGroupData?.group_name && (
+             <span
+               className="inline-flex max-w-[160px] items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+               style={{
+@@ -330,55 +348,67 @@ export default function Dashboard() {
+       {/* Multi-tariff: show subscription cards (max 3) — только когда подписки
+           реально есть. Пустой случай (нет подписок) ведёт блок ниже (триал/покупка),
+           иначе кнопка покупки дублировалась. */}
+-      {isMultiTariff && multiSubData?.subscriptions && multiSubData.subscriptions.length > 0 && (
+-        <div className="space-y-3">
+-          <div className="flex items-center justify-between px-1">
+-            <span className="text-sm font-medium text-dark-400">
+-              {t('dashboard.subscriptions', 'Подписки')}
+-            </span>
+-            <Link to="/subscriptions" className="text-xs text-accent-400 hover:underline">
+-              {t('dashboard.manageAll', 'Управление')} →
+-            </Link>
+-          </div>
+-          {visibleSubscriptions.map((sub, index) => (
+-            <SubscriptionListCard
+-              key={sub.id}
+-              subscription={sub}
+-              onClick={() => navigate(`/subscriptions/${sub.id}`)}
+-              connect={{
+-                connectedDevices: deviceQueries[index]?.data?.total,
+-                onConnect: () => navigate(`/connection?sub=${sub.id}`),
+-                onManage: () => setDeviceLimitSubId(sub.id),
+-              }}
+-            />
+-          ))}
+-          {multiSubData.subscriptions.length > 3 && (
+-            <Link
+-              to="/subscriptions"
+-              className="flex w-full items-center justify-center rounded-2xl border border-dashed border-white/15 p-3 text-xs opacity-50 transition-opacity hover:opacity-80"
+-            >
+-              {t('dashboard.showAll', 'Показать все')} ({multiSubData.subscriptions.length})
+-            </Link>
+-          )}
+-          {hasLegacy ? null : hasActivePaid ? (
+-            <Link
+-              to="/subscription/purchase"
+-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-accent-500/15 p-3.5 text-sm font-medium text-accent-400 transition-all hover:bg-accent-500/25"
+-            >
+-              <span className="text-base">+</span>{' '}
+-              {t('subscriptions.buyAnother', 'Купить ещё тариф')}
+-            </Link>
+-          ) : (
+-            <Link
+-              to="/subscription/purchase"
+-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-accent-500 p-3.5 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-600"
+-            >
+-              <span className="text-base">+</span>{' '}
+-              {t('subscriptions.browsePlans', 'Посмотреть тарифы и купить подписку')}
+-            </Link>
+-          )}
+-        </div>
++      {soleSubscription && (
++        <SubscriptionCardActive
++          subscription={soleSubscription}
++          trafficData={trafficData}
++          refreshTrafficMutation={refreshTrafficMutation}
++          trafficRefreshCooldown={trafficRefreshCooldown}
++          connectedDevices={deviceQueries[0]?.data?.total ?? 0}
++        />
+       )}
++      {!soleSubscription &&
++        isMultiTariff &&
++        multiSubData?.subscriptions &&
++        multiSubData.subscriptions.length > 0 && (
++          <div className="space-y-3">
++            <div className="flex items-center justify-between px-1">
++              <span className="text-sm font-medium text-dark-400">
++                {t('dashboard.subscriptions', 'Подписки')}
++              </span>
++              <Link to="/subscriptions" className="text-xs text-accent-400 hover:underline">
++                {t('dashboard.manageAll', 'Управление')} →
++              </Link>
++            </div>
++            {visibleSubscriptions.map((sub, index) => (
++              <SubscriptionListCard
++                key={sub.id}
++                subscription={sub}
++                onClick={() => navigate(`/subscriptions/${sub.id}`)}
++                connect={{
++                  connectedDevices: deviceQueries[index]?.data?.total,
++                  onConnect: () => navigate(`/connection?sub=${sub.id}`),
++                  onManage: () => setDeviceLimitSubId(sub.id),
++                }}
++              />
++            ))}
++            {multiSubData.subscriptions.length > 3 && (
++              <Link
++                to="/subscriptions"
++                className="flex w-full items-center justify-center rounded-2xl border border-dashed border-white/15 p-3 text-xs opacity-50 transition-opacity hover:opacity-80"
++              >
++                {t('dashboard.showAll', 'Показать все')} ({multiSubData.subscriptions.length})
++              </Link>
++            )}
++            {hasLegacy ? null : hasActivePaid ? (
++              <Link
++                to="/subscription/purchase"
++                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-accent-500/15 p-3.5 text-sm font-medium text-accent-400 transition-all hover:bg-accent-500/25"
++              >
++                <span className="text-base">+</span>{' '}
++                {t('subscriptions.buyAnother', 'Купить ещё тариф')}
++              </Link>
++            ) : (
++              <Link
++                to="/subscription/purchase"
++                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-accent-500 p-3.5 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-600"
++              >
++                <span className="text-base">+</span>{' '}
++                {t('subscriptions.browsePlans', 'Посмотреть тарифы и купить подписку')}
++              </Link>
++            )}
++          </div>
++        )}
+ 
+       {/* Subscription Status Card — hidden in multi-tariff (managed via /subscriptions) */}
+       {!isMultiTariff &&
+@@ -419,7 +449,7 @@ export default function Dashboard() {
+           (Telegram-баг #605056/#605063). Единственная кнопка тут (вместо дубля
+           с мульти-тариф блоком). */}
+       {hasNoSubscription && !trialLoading && (
+-        <div className="space-y-3">
++        <div className="wb-stack">
+           {trialInfo?.is_available && (
+             <TrialOfferCard
+               trialInfo={trialInfo}
+@@ -429,13 +459,21 @@ export default function Dashboard() {
+               trialError={trialError}
+             />
+           )}
+-          <Link
+-            to="/subscription/purchase"
+-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-accent-500 p-3.5 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-600"
+-          >
+-            <span className="text-base">+</span>{' '}
+-            {t('subscriptions.browsePlans', 'Посмотреть тарифы и купить подписку')}
+-          </Link>
++          {/* whitebird: главная кнопка на экране одна. Есть пробный — это он,
++              а тарифы остаются тихой ссылкой. */}
++          {trialInfo?.is_available ? (
++            <Link to="/subscription/purchase" className="wb-link">
++              {wbText('skipTrial')}
++            </Link>
++          ) : (
++            <Link
++              to="/subscription/purchase"
++              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-accent-500 p-3.5 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-600"
++            >
++              <span className="text-base">+</span>{' '}
++              {t('subscriptions.browsePlans', 'Посмотреть тарифы и купить подписку')}
++            </Link>
++          )}
+         </div>
+       )}
+ 
+diff --git a/src/pages/Login.tsx b/src/pages/Login.tsx
+index 2d273a7..d01905f 100644
+--- a/src/pages/Login.tsx
++++ b/src/pages/Login.tsx
+@@ -34,6 +34,7 @@ import { useLegalConsentGate } from '../hooks/useLegalConsentGate';
+ import { infoApi } from '../api/info';
+ import type { LegalConsentConfig } from '../types';
+ import { safeLocal, safeSession } from '../utils/safeStorage';
++import { WbMark } from '@/whitebird/WbMark';
+ 
+ export default function Login() {
+   const { t, i18n } = useTranslation();
+@@ -182,7 +183,6 @@ export default function Login() {
+   };
+ 
+   const appName = branding ? branding.name : import.meta.env.VITE_APP_NAME || 'VPN';
+-  const appLogo = branding?.logo_letter || import.meta.env.VITE_APP_LOGO || 'V';
+   const [logoUrl, setLogoUrl] = useState<string | null>(() =>
+     branding ? brandingApi.getLogoUrl(branding) : null,
+   );
+@@ -430,12 +430,12 @@ export default function Login() {
+       <div className="relative w-full max-w-md space-y-5">
+         {/* Logo & branding */}
+         <div className="text-center">
+-          <div className="relative mx-auto mb-3 flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl border border-dark-700/50 bg-dark-800/80 shadow-md">
++          <div className="relative mx-auto mb-4 flex h-20 w-20 items-center justify-center overflow-hidden rounded-full">
+             {/* Letter fallback */}
+             <span
+               className={`absolute text-lg font-bold text-accent-400 transition-opacity duration-200 ${branding?.has_custom_logo && logoLoaded ? 'opacity-0' : 'opacity-100'}`}
+             >
+-              {appLogo}
++              <WbMark className="h-20 w-20" />
+             </span>
+             {/* Logo image */}
+             {branding?.has_custom_logo && logoUrl && (
+diff --git a/src/pages/Subscription.tsx b/src/pages/Subscription.tsx
+index 95165bc..461a39d 100644
+--- a/src/pages/Subscription.tsx
++++ b/src/pages/Subscription.tsx
+@@ -50,6 +50,14 @@ import { ServerManagementSheet } from '../components/subscription/sheets/ServerM
+ import { DeleteSubscriptionSheet } from '../components/subscription/sheets/DeleteSubscriptionSheet';
+ import { PageSkeleton, Skeleton } from '@/components/ui/skeleton';
+ import { safeLocal } from '../utils/safeStorage';
++import { WbActivePlan } from '@/whitebird/WbActivePlan';
++import { WbPlan } from '@/whitebird/WbPlan';
++import { wbDate, wbText } from '@/whitebird/strings';
++
++// whitebird: «Докупить» и «Уменьшить устройства»
++const WB_SHOW_DEVICE_ADDONS = false as boolean;
++/** Отсчёт времени и плашка пробного: повторяют плитку в начале экрана. */
++const WB_SHOW_TERM_DUPLICATES = false as boolean;
+ 
+ /** Isolated countdown so 1s interval doesn't re-render the whole page */
+ const CountdownTimer = memo(function CountdownTimer({
+@@ -94,14 +102,14 @@ const CountdownTimer = memo(function CountdownTimer({
+       className="min-w-0 overflow-hidden rounded-[14px] p-3.5"
+       style={{
+         background: isExpired
+-          ? 'rgba(255,59,92,0.06)'
++          ? 'rgba(var(--color-critical-500), 0.06)'
+           : isUrgent
+-            ? 'rgba(255,184,0,0.06)'
++            ? 'rgba(var(--color-urgent-400), 0.06)'
+             : g.innerBg,
+         border: isExpired
+-          ? '1px solid rgba(255,59,92,0.15)'
++          ? '1px solid rgba(var(--color-critical-500), 0.15)'
+           : isUrgent
+-            ? '1px solid rgba(255,184,0,0.15)'
++            ? '1px solid rgba(var(--color-urgent-400), 0.15)'
+             : `1px solid ${g.innerBorder}`,
+       }}
+     >
+@@ -110,9 +118,9 @@ const CountdownTimer = memo(function CountdownTimer({
+           className="flex h-6 w-6 items-center justify-center rounded-[7px]"
+           style={{
+             background: isExpired
+-              ? 'rgba(255,59,92,0.1)'
++              ? 'rgba(var(--color-critical-500), 0.1)'
+               : isUrgent
+-                ? 'rgba(255,184,0,0.1)'
++                ? 'rgba(var(--color-urgent-400), 0.1)'
+                 : g.hoverBg,
+           }}
+         >
+@@ -459,89 +467,33 @@ export default function Subscription() {
+             subscription.device_limit > 0 && connectedDevices >= subscription.device_limit;
+ 
+           return (
+-            <div
+-              className="relative overflow-hidden rounded-3xl lg:backdrop-blur-xl"
+-              style={{
+-                background: g.cardBg,
+-                border: subscription.is_trial
+-                  ? '1px solid rgba(var(--color-accent-400), 0.15)'
+-                  : isDark
+-                    ? `1px solid ${g.cardBorder}`
+-                    : `1px solid ${zone.mainHex}25`,
+-                boxShadow: isDark
+-                  ? g.shadow
+-                  : `0 2px 16px ${zone.mainHex}12, 0 0 0 1px ${zone.mainHex}08`,
+-                padding: '28px 28px 24px',
+-              }}
+-            >
+-              {/* Decorative ambient radial + trial shimmer border were
+-                  removed: they carried no information, leaked zone/accent
+-                  hue into pure decoration (violates DESIGN.md
+-                  Tunable-but-Scarce + Status-Hue Lockout rules), and the
+-                  same chrome was distilled out of SubscriptionCardActive
+-                  earlier in this branch. Trial state is conveyed by the
+-                  header badge. */}
+-
+-              {/* ─── Header ─── */}
+-              <div className="mb-6 flex items-start justify-between">
+-                <div>
+-                  {/* Zone indicator */}
+-                  <div className="mb-1 flex items-center gap-2">
+-                    <div
+-                      className="h-2 w-2 rounded-full"
+-                      style={{
+-                        background: zone.mainHex,
+-                        boxShadow: `0 0 8px ${zone.mainHex}80`,
+-                        transition: 'all 0.6s ease',
+-                      }}
+-                      aria-hidden="true"
+-                    />
+-                    <span
+-                      className="font-mono text-[11px] font-semibold uppercase tracking-widest"
+-                      style={{ color: zone.mainHex, transition: 'color 0.6s ease' }}
+-                    >
+-                      {isUnlimited ? t('dashboard.unlimited') : t(zone.labelKey)}
+-                    </span>
+-                  </div>
+-
+-                  {/* Plan name */}
+-                  <h2 className="text-lg font-bold tracking-tight text-dark-50">
+-                    {planTitle(subscription, t)}
+-                  </h2>
+-                </div>
+-
+-                {/* Status badge */}
+-                <span
+-                  className="max-w-[55%] shrink-0 rounded-full px-3 py-1 text-center font-mono text-[10px] font-semibold uppercase tracking-wider"
+-                  style={{
+-                    background: subscription.is_active
+-                      ? `${zone.mainHex}15`
+-                      : subscription.is_limited
+-                        ? 'rgba(255,184,0,0.12)'
+-                        : 'rgba(255,59,92,0.12)',
+-                    border: subscription.is_active
+-                      ? `1px solid ${zone.mainHex}30`
+-                      : subscription.is_limited
+-                        ? '1px solid rgba(255,184,0,0.25)'
+-                        : '1px solid rgba(255,59,92,0.25)',
+-                    color: subscription.is_active
+-                      ? zone.mainHex
+-                      : subscription.is_limited
+-                        ? 'rgb(var(--color-urgent-400))'
+-                        : 'rgb(var(--color-critical-500))',
+-                  }}
+-                >
+-                  {subscription.is_active
+-                    ? subscription.is_trial
+-                      ? t('subscription.trialStatus')
+-                      : t('subscription.active')
+-                    : subscription.is_limited
++            <div className="wb-stack">
++              {/* whitebird: та же плитка, что на главной, вместо шапки карточки */}
++              {subscription.is_active ? (
++                <WbActivePlan
++                  subscription={subscription}
++                  connectedDevices={connectedDevices}
++                  onSubscriptionPage
++                />
++              ) : (
++                <WbPlan
++                  label={planTitle(subscription, t)}
++                  value={
++                    subscription.is_limited
+                       ? t('subscription.trafficLimited')
+                       : subscription.status === 'disabled'
+                         ? t('subscription.pause.suspended')
+-                        : t('subscription.expired')}
+-                </span>
+-              </div>
++                        : wbText(subscription.is_trial ? 'endedTrial' : 'ended')
++                  }
++                  sub={
++                    subscription.is_limited || subscription.status === 'disabled'
++                      ? t('dashboard.validUntil', { date: wbDate(subscription.end_date) })
++                      : wbDate(subscription.end_date)
++                  }
++                  warn
++                  words
++                />
++              )}
+ 
+               {/* ─── Traffic Limited Banner ─── */}
+               {subscription.is_limited && (
+@@ -549,14 +501,14 @@ export default function Subscription() {
+                   className="mb-6 rounded-[14px] p-4"
+                   style={{
+                     background:
+-                      'linear-gradient(135deg, rgba(255,184,0,0.08), rgba(255,184,0,0.03))',
+-                    border: '1px solid rgba(255,184,0,0.2)',
++                      'linear-gradient(135deg, rgba(var(--color-urgent-400), 0.08), rgba(var(--color-urgent-400), 0.03))',
++                    border: '1px solid rgba(var(--color-urgent-400), 0.2)',
+                   }}
+                 >
+                   <div className="flex items-start gap-3">
+                     <div
+                       className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-[10px]"
+-                      style={{ background: 'rgba(255,184,0,0.12)' }}
++                      style={{ background: 'rgba(var(--color-urgent-400), 0.12)' }}
+                     >
+                       <WarningIcon className="h-4 w-4 text-urgent-400" />
+                     </div>
+@@ -576,7 +528,8 @@ export default function Subscription() {
+               )}
+ 
+               {/* ─── Trial Info Banner ─── */}
+-              {subscription.is_trial && subscription.is_active && (
++              {/* whitebird: срок и выбор тарифа уже в плитке сверху, трафик и устройства ниже */}
++              {WB_SHOW_TERM_DUPLICATES && subscription.is_trial && subscription.is_active && (
+                 <div
+                   className="mb-6 rounded-[14px] p-4"
+                   style={{
+@@ -649,7 +602,7 @@ export default function Subscription() {
+               )}
+ 
+               {/* ─── Traffic Progress ─── */}
+-              <div className="mb-6">
++              <div className="wb-panel">
+                 <div className="mb-2.5 flex items-center justify-between">
+                   <span className="text-[11px] font-medium uppercase tracking-wider text-dark-400">
+                     {t('subscription.traffic')}
+@@ -698,7 +651,8 @@ export default function Subscription() {
+               </div>
+ 
+               {/* ─── Connect Device Button ─── */}
+-              {subscription.subscription_url && (
++              {/* whitebird: обычно кнопка уже в плитке сверху, здесь остаётся пояснение про лимит */}
++              {subscription.subscription_url && (isAtDeviceLimit || !subscription.is_active) && (
+                 <HoverBorderGradient
+                   as="button"
+                   accentColor={zone.mainHex}
+@@ -797,7 +751,7 @@ export default function Subscription() {
+ 
+               {/* ─── Subscription URL ─── */}
+               {displayedConnectionUrl && !shouldHideConnectionLink && (
+-                <div className="mb-5 flex flex-wrap gap-2">
++                <div className="wb-panel flex flex-wrap gap-2">
+                   <MirrorSelector selection={mirrorSelection} />
+                   <code
+                     className="block min-w-0 flex-1 truncate whitespace-nowrap rounded-[10px] px-3 py-2 font-mono text-[11px] text-dark-400"
+@@ -828,30 +782,26 @@ export default function Subscription() {
+               )}
+ 
+               {/* ─── Countdown ─── */}
+-              <div className="mb-5">
+-                <CountdownTimer
+-                  endDate={subscription.end_date}
+-                  isActive={subscription.is_active || subscription.is_limited}
+-                  glassColors={g}
+-                />
+-              </div>
++              {/* whitebird: срок уже в плитке сверху */}
++              {WB_SHOW_TERM_DUPLICATES && (
++                <div className="mb-5">
++                  <CountdownTimer
++                    endDate={subscription.end_date}
++                    isActive={subscription.is_active || subscription.is_limited}
++                    glassColors={g}
++                  />
++                </div>
++              )}
+ 
+               {/* ─── Locations ─── */}
+               {subscription.servers && subscription.servers.length > 0 && (
+-                <div className="mb-5">
++                <div className="wb-panel">
+                   <div className="mb-2 text-[10px] font-medium uppercase tracking-wider text-dark-400">
+                     {t('subscription.locationsLabel')}
+                   </div>
+                   <div className="flex flex-wrap gap-1.5">
+                     {subscription.servers.map((server) => (
+-                      <span
+-                        key={server.uuid}
+-                        className="inline-flex items-center gap-1.5 rounded-[8px] px-2.5 py-1 text-[11px] font-medium text-dark-50/50"
+-                        style={{
+-                          background: g.innerBorder,
+-                          border: `1px solid ${g.trackBg}`,
+-                        }}
+-                      >
++                      <span key={server.uuid} className="wb-chip">
+                         {server.country_code && (
+                           <span className="text-xs">{getFlagEmoji(server.country_code)}</span>
+                         )}
+@@ -899,7 +849,10 @@ export default function Subscription() {
+                             <div
+                               className="text-[11px] font-medium"
+                               style={{
+-                                color: purchase.days_remaining === 0 ? '#FF6B35' : g.textSecondary,
++                                color:
++                                  purchase.days_remaining === 0
++                                    ? 'rgb(var(--color-urgent-400))'
++                                    : g.textSecondary,
+                               }}
+                             >
+                               {purchase.days_remaining === 0
+@@ -960,7 +913,9 @@ export default function Subscription() {
+                 surface={{ background: g.innerBg, border: g.innerBorder }}
+               />
+ 
+-              <RecurringPanels subscription={subscription} subscriptionId={subscriptionId} />
++              <div className="wb-panel empty:hidden">
++                <RecurringPanels subscription={subscription} subscriptionId={subscriptionId} />
++              </div>
+             </div>
+           );
+         })()
+@@ -1027,82 +982,90 @@ export default function Subscription() {
+         )}
+ 
+       {/* Additional Options (Buy Devices) */}
+-      {subscription && showsAddonOptions(subscription) && (
+-        <div
+-          className="relative overflow-hidden rounded-3xl"
+-          style={{
+-            background: g.cardBg,
+-            border: `1px solid ${g.cardBorder}`,
+-            boxShadow: g.shadow,
+-            padding: '24px 28px',
+-          }}
+-        >
+-          <h2 className="mb-4 text-base font-bold tracking-tight text-dark-50">
+-            {t('subscription.additionalOptions.title')}
+-          </h2>
++      {/* whitebird: блок показываем, только если в нём остаётся что-то кроме устройств */}
++      {subscription &&
++        showsAddonOptions(subscription) &&
++        (subscription.traffic_limit_gb > 0 || !isTariffsMode) && (
++          <div
++            className="relative overflow-hidden rounded-3xl"
++            style={{
++              background: g.cardBg,
++              border: `1px solid ${g.cardBorder}`,
++              boxShadow: g.shadow,
++              padding: '24px 28px',
++            }}
++          >
++            <h2 className="mb-4 text-base font-bold tracking-tight text-dark-50">
++              {t('subscription.additionalOptions.title')}
++            </h2>
+ 
+-          {/* Buy Devices */}
+-          <DeviceTopupSheet
+-            open={showDeviceTopup}
+-            onOpen={() => setShowDeviceTopup(true)}
+-            onClose={() => setShowDeviceTopup(false)}
+-            subscription={subscription}
+-            subscriptionId={subscriptionId}
+-            devicesToAdd={devicesToAdd}
+-            onDevicesToAddChange={setDevicesToAdd}
+-            purchaseOptions={purchaseOptions}
+-            isDark={isDark}
+-          />
++            {/* whitebird: докупка и уменьшение устройств скрыты */}
++            {WB_SHOW_DEVICE_ADDONS && (
++              <>
++                {/* Buy Devices */}
++                <DeviceTopupSheet
++                  open={showDeviceTopup}
++                  onOpen={() => setShowDeviceTopup(true)}
++                  onClose={() => setShowDeviceTopup(false)}
++                  subscription={subscription}
++                  subscriptionId={subscriptionId}
++                  devicesToAdd={devicesToAdd}
++                  onDevicesToAddChange={setDevicesToAdd}
++                  purchaseOptions={purchaseOptions}
++                  isDark={isDark}
++                />
+ 
+-          {/* Reduce Devices */}
+-          <div className="mt-4">
+-            <DeviceReductionSheet
+-              open={showDeviceReduction}
+-              onOpen={() => setShowDeviceReduction(true)}
+-              onClose={() => setShowDeviceReduction(false)}
+-              subscriptionPresent={!!subscription}
+-              subscriptionId={subscriptionId}
+-              targetDeviceLimit={targetDeviceLimit}
+-              onTargetDeviceLimitChange={setTargetDeviceLimit}
+-              isDark={isDark}
+-            />
+-          </div>
++                {/* Reduce Devices */}
++                <div className="mt-4">
++                  <DeviceReductionSheet
++                    open={showDeviceReduction}
++                    onOpen={() => setShowDeviceReduction(true)}
++                    onClose={() => setShowDeviceReduction(false)}
++                    subscriptionPresent={!!subscription}
++                    subscriptionId={subscriptionId}
++                    targetDeviceLimit={targetDeviceLimit}
++                    onTargetDeviceLimitChange={setTargetDeviceLimit}
++                    isDark={isDark}
++                  />
++                </div>
++              </>
++            )}
+ 
+-          {/* Buy Traffic */}
+-          {subscription.traffic_limit_gb > 0 && (
+-            <div className="mt-4">
+-              <TrafficTopupSheet
+-                open={showTrafficTopup}
+-                onOpen={() => setShowTrafficTopup(true)}
+-                onClose={() => setShowTrafficTopup(false)}
+-                subscription={subscription}
+-                subscriptionId={subscriptionId}
+-                selectedTrafficPackage={selectedTrafficPackage}
+-                onSelectedTrafficPackageChange={setSelectedTrafficPackage}
+-                purchaseOptions={purchaseOptions}
+-                isDark={isDark}
+-              />
+-            </div>
+-          )}
++            {/* Buy Traffic */}
++            {subscription.traffic_limit_gb > 0 && (
++              <div className="mt-4">
++                <TrafficTopupSheet
++                  open={showTrafficTopup}
++                  onOpen={() => setShowTrafficTopup(true)}
++                  onClose={() => setShowTrafficTopup(false)}
++                  subscription={subscription}
++                  subscriptionId={subscriptionId}
++                  selectedTrafficPackage={selectedTrafficPackage}
++                  onSelectedTrafficPackageChange={setSelectedTrafficPackage}
++                  purchaseOptions={purchaseOptions}
++                  isDark={isDark}
++                />
++              </div>
++            )}
+ 
+-          {/* Server Management - only in classic mode */}
+-          {!isTariffsMode && (
+-            <div className="mt-4">
+-              <ServerManagementSheet
+-                open={showServerManagement}
+-                onOpen={() => setShowServerManagement(true)}
+-                onClose={() => setShowServerManagement(false)}
+-                subscription={subscription}
+-                subscriptionId={subscriptionId}
+-                selectedServers={selectedServersToUpdate}
+-                onSelectedServersChange={setSelectedServersToUpdate}
+-                purchaseOptions={purchaseOptions}
+-                isDark={isDark}
+-              />
+-            </div>
+-          )}
+-        </div>
+-      )}
++            {/* Server Management - only in classic mode */}
++            {!isTariffsMode && (
++              <div className="mt-4">
++                <ServerManagementSheet
++                  open={showServerManagement}
++                  onOpen={() => setShowServerManagement(true)}
++                  onClose={() => setShowServerManagement(false)}
++                  subscription={subscription}
++                  subscriptionId={subscriptionId}
++                  selectedServers={selectedServersToUpdate}
++                  onSelectedServersChange={setSelectedServersToUpdate}
++                  purchaseOptions={purchaseOptions}
++                  isDark={isDark}
++                />
++              </div>
++            )}
++          </div>
++        )}
+ 
+       {/* Reissue Subscription — standalone block, not dependent on device_limit */}
+       {subscription && canReissueLink(subscription) && (
+diff --git a/src/pages/SubscriptionPurchase.tsx b/src/pages/SubscriptionPurchase.tsx
+index c1a548a..4ca253c 100644
+--- a/src/pages/SubscriptionPurchase.tsx
++++ b/src/pages/SubscriptionPurchase.tsx
+@@ -247,15 +247,7 @@ export default function SubscriptionPurchase() {
+ 
+       {/* Tariffs Section */}
+       {isTariffsMode && tariffs.length > 0 && (
+-        <div
+-          className="relative overflow-hidden rounded-3xl"
+-          style={{
+-            background: g.cardBg,
+-            border: `1px solid ${g.cardBorder}`,
+-            boxShadow: g.shadow,
+-            padding: '24px 28px',
+-          }}
+-        >
++        <div className="wb-plain">
+           {/* Trial upgrade prompt — hidden when expired banner is active */}
+           {subscription?.is_trial &&
+             !(
+@@ -268,15 +260,15 @@ export default function SubscriptionPurchase() {
+                 className="mb-6 rounded-[14px] p-4"
+                 style={{
+                   background:
+-                    'linear-gradient(135deg, rgba(255,184,0,0.08), rgba(var(--color-accent-400),0.06))',
+-                  border: '1px solid rgba(255,184,0,0.15)',
++                    'linear-gradient(135deg, rgba(var(--color-urgent-400), 0.08), rgba(var(--color-accent-400),0.06))',
++                  border: '1px solid rgba(var(--color-urgent-400), 0.15)',
+                 }}
+               >
+                 <div className="flex items-start gap-3">
+                   <div
+                     className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-[10px]"
+                     style={{
+-                      background: 'rgba(255,184,0,0.12)',
++                      background: 'rgba(var(--color-urgent-400), 0.12)',
+                       color: 'rgb(var(--color-urgent-400))',
+                     }}
+                   >
+@@ -305,15 +297,16 @@ export default function SubscriptionPurchase() {
+               <div
+                 className="mb-6 rounded-[14px] p-4"
+                 style={{
+-                  background: 'linear-gradient(135deg, rgba(255,59,92,0.08), rgba(255,184,0,0.06))',
+-                  border: '1px solid rgba(255,59,92,0.15)',
++                  background:
++                    'linear-gradient(135deg, rgba(var(--color-critical-500), 0.08), rgba(var(--color-urgent-400), 0.06))',
++                  border: '1px solid rgba(var(--color-critical-500), 0.15)',
+                 }}
+               >
+                 <div className="flex items-start gap-3">
+                   <div
+                     className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-[10px]"
+                     style={{
+-                      background: 'rgba(255,59,92,0.12)',
++                      background: 'rgba(var(--color-critical-500), 0.12)',
+                       color: 'rgb(var(--color-critical-500))',
+                     }}
+                   >
+diff --git a/src/utils/glassTheme.ts b/src/utils/glassTheme.ts
+index be60801..f3da1b6 100644
+--- a/src/utils/glassTheme.ts
++++ b/src/utils/glassTheme.ts
+@@ -9,18 +9,17 @@ const TEXT_VAR = '--color-dark-50';
+ export function getGlassColors(isDark: boolean) {
+   return {
+     // Card container
+-    cardBg: isDark
+-      ? 'linear-gradient(145deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.02) 100%)'
+-      : 'linear-gradient(145deg, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.88) 100%)',
+-    cardBorder: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.1)',
++    // whitebird: ровные заливки из whitebird.css вместо стекла
++    cardBg: 'var(--wb-card)',
++    cardBorder: 'var(--wb-card-border)',
+ 
+     // Inner sections (cards within cards)
+-    innerBg: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
+-    innerBorder: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.06)',
++    innerBg: 'var(--wb-inner)',
++    innerBorder: 'var(--wb-inner-border)',
+ 
+     // Hover states
+-    hoverBg: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)',
+-    hoverBorder: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.1)',
++    hoverBg: 'var(--wb-inner-hover)',
++    hoverBorder: 'var(--wb-card-border)',
+ 
+     // Text — из палитры оператора, а не зашитые белый/чёрный: иначе кастомный
+     // цвет текста не доходил до дашборда и карточек подписок. Годится только
+@@ -38,17 +37,17 @@ export function getGlassColors(isDark: boolean) {
+     textGhost: `rgba(var(${TEXT_VAR}), ${isDark ? 0.08 : 0.06})`,
+ 
+     // Progress bar track
+-    trackBg: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
+-    trackBorder: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.06)',
++    trackBg: 'var(--wb-track)',
++    trackBorder: 'transparent',
+ 
+     // Code blocks
+-    codeBg: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.04)',
+-    codeBorder: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.06)',
++    codeBg: 'var(--wb-inner)',
++    codeBorder: 'var(--wb-inner-border)',
+ 
+     // Glow effects — reduced in light mode
+     glowAlpha: isDark ? '15' : '08',
+ 
+     // Shadows for light mode depth
+-    shadow: isDark ? 'none' : '0 2px 16px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.03)',
++    shadow: 'var(--wb-card-shadow)',
+   };
+ }
+diff --git a/src/utils/tariffTrafficLabel.ts b/src/utils/tariffTrafficLabel.ts
+index 19594ca..f21bc21 100644
+--- a/src/utils/tariffTrafficLabel.ts
++++ b/src/utils/tariffTrafficLabel.ts
+@@ -2,7 +2,5 @@ import type { TFunction } from 'i18next';
+ 
+ /** The numeric API limit is language-independent; cached labels may use the profile language. */
+ export function tariffTrafficLabel(gb: number, t: TFunction): string {
+-  return gb === 0
+-    ? `♾️ ${t('subscription.unlimited', 'Безлимит')}`
+-    : `${gb} ${t('common.units.gb', 'ГБ')}`;
++  return gb === 0 ? t('subscription.unlimited', 'Безлимит') : `${gb} ${t('common.units.gb', 'ГБ')}`;
+ }
