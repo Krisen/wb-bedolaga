@@ -446,6 +446,110 @@ button.bg-accent-500:hover:not(:disabled) {
   color: rgb(var(--color-accent-400));
 }
 
+/* Экран подписки: продление и смена тарифа второй строкой той же плитки. */
+.wb-actions {
+  display: flex;
+  flex: 1 0 100%;
+  gap: 8px;
+}
+.wb-actions .wb-cta {
+  flex: 1 1 0;
+  padding: 6px 12px;
+}
+
+/* ----- Карточка со строками: автопродление и автоплатежи -----
+   У строк нет своих рамок, их разделяет линия. */
+.wb-stack > .wb-rows > * {
+  margin: 0;
+  border: 0 !important;
+  border-radius: 0;
+  background: none !important;
+  padding: 0 !important;
+}
+.wb-stack > .wb-rows > * + * {
+  margin-top: 18px;
+  border-top: 1px solid var(--wb-card-border) !important;
+  padding-top: 18px !important;
+}
+.wb-rows [role="switch"] {
+  margin-left: 14px;
+  flex: none;
+}
+.wb-rows :is(.text-sm.font-semibold, h3) {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 22px;
+}
+.wb-rows :is(.text-\[11px\], h3 + p) {
+  margin-top: 2px !important;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 17px;
+  color: rgb(var(--color-dark-400));
+}
+.wb-autopay-setup {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+/* Кнопка рядом с периодами, а условия списания занимают всю ширину. */
+.wb-autopay-setup > div:last-child {
+  flex: 1 0 100%;
+  margin-top: 0;
+}
+.wb-segments {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: rgb(var(--color-dark-400));
+}
+.wb-segments > span {
+  margin-right: 4px;
+}
+.wb-segment {
+  min-height: 40px;
+  border: 1.5px solid rgba(var(--color-dark-400), 0.4);
+  border-radius: 999px;
+  padding: 0 16px;
+  font-weight: 600;
+  color: rgb(var(--color-dark-100));
+}
+.wb-segment[aria-pressed="true"] {
+  border-color: rgb(var(--color-accent-400));
+  background-color: rgba(var(--color-accent-500), 0.38);
+}
+.light .wb-segment[aria-pressed="true"] {
+  background-color: rgba(var(--color-accent-500), 0.1);
+  color: rgb(var(--color-accent-400));
+}
+
+/* «Перевыпустить подписку»: сама карточка, а не плашка внутри карточки. */
+.wb-reissue > button {
+  border-color: var(--wb-card-border);
+  border-radius: 28px;
+  background-color: var(--wb-card);
+  padding: 18px;
+}
+.wb-reissue > button:hover:not(:disabled) {
+  border-color: rgba(var(--color-warning-500), 0.5);
+  background-color: var(--wb-card);
+}
+.wb-reissue .font-medium {
+  font-size: 16px;
+  font-weight: 700;
+}
+.wb-reissue .text-sm {
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
 /* Второе действие экрана: ссылка, а не ещё одна кнопка. */
 .wb-link {
   display: flex;
@@ -593,32 +697,94 @@ a:hover > .wb-tile {
 }
 
 /* ----- Тарифы ----- */
+.wb-tariffs {
+  display: grid;
+  gap: 12px;
+}
 .wb-tariff {
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: 22px 20px 20px;
+  gap: 14px;
+  padding: 20px;
+}
+/* «Ваша группа, скидки применены»: обычная карточка, зелёного в стиле нет. */
+.wb-plain > .bg-success-500\/10 {
+  border-color: var(--wb-card-border);
+  border-radius: 28px;
+  background-color: var(--wb-card);
+  padding: 14px 18px;
+}
+.wb-plain > .bg-success-500\/10 :is(.bg-success-500\/20, .text-success-400) {
+  background-color: transparent;
+  color: rgb(var(--color-dark-50));
+}
+/* Имя и метка в одной строке: метка не сдвигает имя относительно соседей. */
+.wb-tariff-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.wb-badge,
+.wb-badge.bg-urgent-400\/15 {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  border-radius: 999px;
+  padding: 4px 11px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+  letter-spacing: 0;
+  text-transform: none;
+  background-color: rgba(var(--color-accent-500), 0.38);
+  color: rgb(var(--color-dark-50));
+}
+.light .wb-badge {
+  background-color: rgba(var(--color-accent-500), 0.1);
+  color: rgb(var(--color-accent-400));
 }
 .wb-tariff-name {
-  font-size: 32px;
+  min-width: 0;
+  overflow-wrap: break-word;
+  font-size: 28px;
   font-weight: 800;
   line-height: 1.1;
   letter-spacing: -0.035em;
   color: rgb(var(--color-dark-50));
 }
-.wb-tariff .wb-eyebrow {
-  margin-bottom: 8px;
-}
 .wb-tariff-text {
-  margin-top: 6px;
-  white-space: pre-line;
-  font-size: 15px;
-  line-height: 1.4;
+  margin-top: -6px;
+  font-size: 14px;
+  line-height: 20px;
   color: rgb(var(--color-dark-400));
+}
+.wb-tariff-text p {
+  white-space: pre-line;
+}
+/* Свёрнутое описание идёт сплошным текстом, иначе переносы съедают место. */
+.wb-tariff-text .wb-tariff-text-short {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  white-space: normal;
+}
+.wb-tariff-text button {
+  padding: 4px 0;
+  font-weight: 600;
+  color: rgb(var(--color-accent-400));
+}
+.wb-tariff-best .wb-tariff-text button {
+  color: #fff;
+}
+.wb-tariff .wb-chips {
+  margin-top: 0;
 }
 .wb-tariff-price {
   margin-top: auto;
-  padding-top: 18px;
   font-size: 15px;
   font-weight: 600;
   color: rgb(var(--color-dark-400));
@@ -627,7 +793,7 @@ a:hover > .wb-tile {
   align-items: baseline;
 }
 .wb-tariff-price .font-medium.text-accent-400 {
-  font-size: 40px;
+  font-size: 34px;
   font-weight: 800;
   line-height: 1.05;
   letter-spacing: -0.045em;
@@ -638,7 +804,7 @@ a:hover > .wb-tile {
 .light .wb-tariff-best,
 .wb-tariff-best:hover,
 .light .wb-tariff-best:hover {
-  border: 0 !important;
+  border: 1px solid transparent !important;
   background-color: rgb(var(--color-accent-500)) !important;
   --color-dark-50: 255, 255, 255 !important;
   --color-dark-100: 255, 255, 255 !important;
@@ -648,13 +814,20 @@ a:hover > .wb-tile {
 .wb-tariff-best .wb-chip {
   border-color: rgba(255, 255, 255, 0.4);
 }
-.wb-tariff-best .bg-urgent-400\/15 {
-  align-self: flex-start;
+.wb-tariff-best .wb-badge.bg-urgent-400\/15 {
   background-color: rgb(var(--color-warning-500));
   color: rgb(var(--color-champagne-950));
-  padding: 5px 12px;
-  font-size: 12px;
+}
+/* Скидка в процентах: такая же круглая метка. */
+.wb-tariff-price .rounded {
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 13px;
   font-weight: 700;
+}
+.wb-tariff-best .wb-tariff-price .rounded {
+  background-color: rgba(255, 255, 255, 0.2);
+  color: #fff;
 }
 .wb-tariff-best .btn-secondary,
 .wb-tariff-best .btn-primary,
@@ -803,6 +976,30 @@ html[data-wb-area="admin"] :is(.btn, .btn-primary, .btn-secondary, .btn-ghost, .
   background-color: transparent;
 }
 
+/* ----- Планшет и шире: тарифы в два столбца, строки карточек на одной высоте ----- */
+@media (min-width: 640px) {
+  .wb-tariffs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  @supports (grid-template-rows: subgrid) {
+    .wb-tariff {
+      display: grid;
+      grid-row: span 5;
+      grid-template-rows: subgrid;
+    }
+  }
+  .wb-tariff-text .wb-tariff-text-short {
+    -webkit-line-clamp: 2;
+  }
+  .wb-autopay-setup > div:last-child:not(:has(p)) {
+    flex: none;
+  }
+  .wb-autopay-setup .btn-secondary {
+    width: auto;
+  }
+}
+
 /* ----- Компьютер ----- */
 @media (min-width: 1024px) {
   .wb-stack,
@@ -812,15 +1009,28 @@ html[data-wb-area="admin"] :is(.btn, .btn-primary, .btn-secondary, .btn-ghost, .
   .wb-plan,
   .wb-panel,
   .wb-stack > .hover-border-gradient,
-  .wb-stack > [class*="justify-between"] {
+  .wb-stack > [class*="justify-between"],
+  .wb-reissue > button {
     padding: 22px;
   }
   .wb-plan-value,
   .wb-plan-words .wb-plan-value {
     font-size: 34px;
   }
-  .wb-plan .wb-cta {
+  .wb-plan > .wb-cta {
     min-width: 200px;
+  }
+  /* Все кнопки подписки в одну строку, главная крайняя справа. */
+  .wb-plan > .wb-cta {
+    order: 2;
+  }
+  .wb-actions {
+    order: 1;
+    flex: none;
+  }
+  .wb-actions .wb-cta {
+    flex: none;
+    padding: 6px 22px;
   }
   /* Главная с подпиской: все четыре плитки в один ряд. */
   .wb-home:has(.wb-active) {
@@ -835,7 +1045,8 @@ html[data-wb-area="admin"] :is(.btn, .btn-primary, .btn-secondary, .btn-ghost, .
   .wb-home:has(.wb-active) :is(.wb-active, .wb-tiles) {
     display: contents;
   }
-  .wb-tile {
+  .wb-tile,
+  .wb-tariff {
     padding: 22px;
   }
   .wb-tile-value {
@@ -865,6 +1076,9 @@ html[data-wb-area="admin"] :is(.btn, .btn-primary, .btn-secondary, .btn-ghost, .
   }
   .wb-tile-value {
     font-size: 21px;
+  }
+  .wb-tariff .wb-chip {
+    padding: 5px 9px;
   }
   .wb-nav-label {
     font-size: 9.5px;

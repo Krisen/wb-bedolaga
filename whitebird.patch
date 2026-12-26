@@ -1469,27 +1469,144 @@ index 1d4c98f..537340f 100644
        fullWidth: {
          true: 'w-full',
 diff --git a/src/components/subscription/PurchaseCTAButton.tsx b/src/components/subscription/PurchaseCTAButton.tsx
-index a539138..1559aee 100644
+index a539138..b6378c2 100644
 --- a/src/components/subscription/PurchaseCTAButton.tsx
 +++ b/src/components/subscription/PurchaseCTAButton.tsx
-@@ -107,7 +107,7 @@ export default function PurchaseCTAButton({
-           className="relative flex items-center justify-between rounded-[14px] px-5 py-4 transition-colors duration-300"
-           style={{
-             background: isExpired
+@@ -1,14 +1,12 @@
+ import { Link } from 'react-router';
+ import { useTranslation } from 'react-i18next';
+-import { HoverBorderGradient } from '../ui/hover-border-gradient';
+-import { ChevronRightIcon, SubscriptionIcon } from '@/components/icons';
+ import type { Subscription } from '../../types';
+ import {
+   canOpenTariffSwitch,
+   needsTariff,
+   tariffSelectionPath,
+ } from '../../utils/legacySubscription';
+-import { buttonVariants } from '@/components/primitives/Button/Button.variants';
++import { isEndingSoon } from '@/whitebird/endingSoon';
+ import { cn } from '@/lib/utils';
+ 
+ interface PurchaseCTAButtonProps {
+@@ -34,26 +32,19 @@ export default function PurchaseCTAButton({
+   const requiresTariff = needsTariff(subscription);
+ 
+   if (isTariffsMode && subscription && canOpenTariffSwitch(subscription)) {
++    // whitebird: кнопки стоят в плитке подписки, синяя только та, что нужна сейчас
++    const renewFirst = !subscription.is_active || isEndingSoon(subscription);
+     return (
+-      <div className="flex flex-col gap-3 sm:flex-row">
++      <div className="wb-actions">
+         {!isDaily && (
+           <Link
+             to={`/subscriptions/${subscription.id}/renew`}
+-            className={cn(
+-              buttonVariants({ variant: 'primary', size: 'lg' }),
+-              'flex-none shadow-none hover:-translate-y-px hover:bg-accent-500 hover:shadow-none active:translate-y-0 active:bg-accent-500 focus-visible:ring-dark-100 sm:flex-1',
+-            )}
++            className={cn('wb-cta', !renewFirst && 'wb-cta-quiet')}
+           >
+-            {t('subscription.extend')}
++            {t('dashboard.expired.quickRenew')}
+           </Link>
+         )}
+-        <Link
+-          to={tariffSelectionPath(subscription.id)}
+-          className={cn(
+-            buttonVariants({ variant: 'secondary', size: 'lg' }),
+-            'flex-none focus-visible:ring-dark-100 sm:flex-1',
+-          )}
+-        >
++        <Link to={tariffSelectionPath(subscription.id)} className="wb-cta wb-cta-quiet">
+           {t('subscription.switchTariff.title')}
+         </Link>
+       </div>
+@@ -63,26 +54,14 @@ export default function PurchaseCTAButton({
+   // Daily tariffs renew automatically — no manual renewal button needed in multi-tariff
+   if (isMultiTariff && isDaily && !isExpired) return null;
+ 
+-  const accentColor = isExpired ? 'rgb(var(--color-critical-500))' : 'rgb(var(--color-accent-400))';
+-
+   const buttonText = requiresTariff
+     ? t('subscription.cta.moveToTariff')
+     : isExpired
+       ? t('subscription.getSubscription')
+       : isTrial
+-        ? t('subscription.trialUpgrade.title')
++        ? t('subscription.trialInfo.upgradeNow')
+         : t('subscription.extend');
+ 
+-  const hintText = isExpired
+-    ? t('subscription.cta.expiredHint')
+-    : requiresTariff
+-      ? t('subscription.cta.moveToTariffHint')
+-      : isTrial
+-        ? t('subscription.cta.trialHint')
+-        : isMultiTariff
+-          ? t('subscription.cta.renewHint', 'Продление подписки')
+-          : t('subscription.cta.activeHint');
+-
+   // Legacy (no tariff) → tariff catalog pinned to this subscription
+   // Trial → purchase page (buy a real tariff, trial can't be renewed)
+   // Multi-tariff active → per-subscription renew page
+@@ -96,45 +75,18 @@ export default function PurchaseCTAButton({
+           ? `/subscriptions/${subscription.id}/renew`
+           : '/subscription/purchase';
+ 
++  if (isExpired) {
++    return (
++      <Link to={linkTo} className="wb-cta">
++        {buttonText}
++      </Link>
++    );
++  }
+   return (
+-    <Link to={linkTo} className="block">
+-      <HoverBorderGradient
+-        accentColor={accentColor}
+-        duration={4}
+-        className="group relative w-full cursor-pointer overflow-hidden rounded-2xl"
+-      >
+-        <div
+-          className="relative flex items-center justify-between rounded-[14px] px-5 py-4 transition-colors duration-300"
+-          style={{
+-            background: isExpired
 -              ? 'linear-gradient(135deg, rgba(255,59,92,0.08), rgba(255,107,53,0.06))'
-+              ? 'rgba(var(--color-critical-500), 0.08)'
-               : 'linear-gradient(135deg, rgba(var(--color-accent-400), 0.08), rgba(var(--color-accent-400), 0.06))',
-           }}
-         >
-@@ -118,7 +118,7 @@ export default function PurchaseCTAButton({
-               className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl"
-               style={{
-                 background: isExpired
+-              : 'linear-gradient(135deg, rgba(var(--color-accent-400), 0.08), rgba(var(--color-accent-400), 0.06))',
+-          }}
+-        >
+-          {/* Left: icon + text */}
+-          <div className="flex items-center gap-3">
+-            {/* Sparkle icon */}
+-            <div
+-              className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl"
+-              style={{
+-                background: isExpired
 -                  ? 'rgba(255,59,92,0.12)'
-+                  ? 'rgba(var(--color-critical-500), 0.12)'
-                   : 'rgba(var(--color-accent-400), 0.12)',
-                 color: accentColor,
-               }}
+-                  : 'rgba(var(--color-accent-400), 0.12)',
+-                color: accentColor,
+-              }}
+-            >
+-              <SubscriptionIcon className="h-[18px] w-[18px]" />
+-            </div>
+-            <div>
+-              <div className="text-[15px] font-semibold text-dark-50">{buttonText}</div>
+-              <div className="text-[12px] text-dark-400">{hintText}</div>
+-            </div>
+-          </div>
+-
+-          {/* Right: chevron */}
+-          <ChevronRightIcon className="h-5 w-5 flex-shrink-0 text-dark-400 transition-transform duration-300 group-hover:translate-x-1" />
+-        </div>
+-      </HoverBorderGradient>
+-    </Link>
++    <div className="wb-actions">
++      <Link to={linkTo} className="wb-cta wb-cta-quiet">
++        {buttonText}
++      </Link>
++    </div>
+   );
+ }
 diff --git a/src/components/subscription/SubscriptionListCard.tsx b/src/components/subscription/SubscriptionListCard.tsx
 index 98fcbd0..ea34a94 100644
 --- a/src/components/subscription/SubscriptionListCard.tsx
@@ -1530,19 +1647,162 @@ index 98fcbd0..ea34a94 100644
        style={{ background: bgColor, borderColor }}
      >
        <button onClick={handleClick} className="w-full p-4 text-left">
+diff --git a/src/components/subscription/manage/AutopayToggle.tsx b/src/components/subscription/manage/AutopayToggle.tsx
+index 8272e9d..17ae15f 100644
+--- a/src/components/subscription/manage/AutopayToggle.tsx
++++ b/src/components/subscription/manage/AutopayToggle.tsx
+@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
+ import { subscriptionApi } from '@/api/subscription';
+ import type { Subscription } from '@/types';
+ import { showsAutopayToggle } from '@/utils/legacySubscription';
++import { wbDuration, wbText } from '@/whitebird/strings';
+ 
+ export interface AutopayToggleProps {
+   subscription: Subscription;
+@@ -65,7 +66,7 @@ export function AutopayToggle({
+       <div>
+         <div className="text-sm font-semibold text-dark-50">{t('subscription.autoRenewal')}</div>
+         <div className="mt-0.5 text-[11px] text-dark-400">
+-          {t('subscription.daysBeforeExpiry', { count: subscription.autopay_days_before })}
++          {wbText('fromBalance', { days: wbDuration(subscription.autopay_days_before, 'day') })}
+         </div>
+       </div>
+       <button
+diff --git a/src/components/subscription/manage/CisPayRecurringPanel.tsx b/src/components/subscription/manage/CisPayRecurringPanel.tsx
+index 2200082..f7be404 100644
+--- a/src/components/subscription/manage/CisPayRecurringPanel.tsx
++++ b/src/components/subscription/manage/CisPayRecurringPanel.tsx
+@@ -13,6 +13,8 @@ import {
+   type CisPaySetupTariff,
+ } from '../../../utils/cispayRecurring';
+ import { CisPayPurchaseButton } from '../purchase/CisPayPurchaseButton';
++import { cn } from '@/lib/utils';
++import { wbText } from '@/whitebird/strings';
+ 
+ export function CisPayRecurringPanel({
+   subscriptionId,
+@@ -78,10 +80,12 @@ export function CisPayRecurringPanel({
+   if (!info || (info.status === 'none' && !canSetup)) return null;
+   return (
+     <section
+-      className="bento-card min-w-0 space-y-3 p-4"
++      className={cn('min-w-0 space-y-3', adminUserId ? 'bento-card p-4' : 'py-3.5')}
+       aria-label={t('subscription.cispayRecurring.title')}
+     >
+-      <h3 className="font-medium text-dark-100">{t('subscription.cispayRecurring.title')}</h3>
++      <h3 className="text-sm font-semibold text-dark-50">
++        {t('subscription.cispayRecurring.title')}
++      </h3>
+       <p role="status" className="text-sm text-dark-300">
+         {t(`subscription.cispayRecurring.state.${info.status}`, {
+           defaultValue: t('subscription.cispayRecurring.checking'),
+@@ -110,17 +114,16 @@ export function CisPayRecurringPanel({
+         </p>
+       )}
+       {setupTariff && canSetup && !canCancelCisPay(info.status) && (
+-        <fieldset className="min-w-0 space-y-2">
+-          <legend className="text-sm text-dark-300">
+-            {t('subscription.cispayRecurring.period')}
+-          </legend>
+-          <div className="flex flex-wrap gap-2">
++        <fieldset className="wb-autopay-setup">
++          <legend className="sr-only">{t('subscription.cispayRecurring.period')}</legend>
++          <div className="wb-segments">
++            <span aria-hidden="true">{wbText('chargeEvery')}</span>
+             {options.periods.map((days) => (
+               <button
+                 key={days}
+                 type="button"
+                 aria-pressed={periodDays === days}
+-                className={periodDays === days ? 'btn-primary' : 'btn-secondary'}
++                className="wb-segment"
+                 onClick={() => {
+                   setChosenDays(days);
+                   setCustomText(null);
+@@ -168,10 +171,11 @@ export function CisPayRecurringPanel({
+             subscriptionId={subscriptionId}
+             periodDays={periodDays}
+             disabled={invalidCustom}
++            label={wbText('connectAutopay')}
+           />
+         </fieldset>
+       )}
+-      <div className="flex flex-wrap gap-2">
++      <div className="flex flex-wrap gap-2 empty:hidden">
+         {!adminUserId && info.status === 'PENDING' && info.redirect_url && (
+           <button
+             type="button"
+@@ -191,14 +195,17 @@ export function CisPayRecurringPanel({
+             {cancel.isPending ? t('common.loading') : t('subscription.cispayRecurring.cancel')}
+           </button>
+         )}
+-        <button
+-          type="button"
+-          className="btn-ghost"
+-          disabled={query.isFetching}
+-          onClick={() => query.refetch()}
+-        >
+-          {t('subscription.cispayRecurring.refresh')}
+-        </button>
++        {/* whitebird: пока ничего не подключено, обновлять нечего */}
++        {info.status !== 'none' && (
++          <button
++            type="button"
++            className="btn-ghost"
++            disabled={query.isFetching}
++            onClick={() => query.refetch()}
++          >
++            {t('subscription.cispayRecurring.refresh')}
++          </button>
++        )}
+       </div>
+       {cancel.isError && (
+         <p role="alert" className="text-sm text-error-400">
+diff --git a/src/components/subscription/purchase/CisPayPurchaseButton.tsx b/src/components/subscription/purchase/CisPayPurchaseButton.tsx
+index 5eb67c2..19fc377 100644
+--- a/src/components/subscription/purchase/CisPayPurchaseButton.tsx
++++ b/src/components/subscription/purchase/CisPayPurchaseButton.tsx
+@@ -15,6 +15,8 @@ type Props = {
+   periodDays?: number;
+   deviceLimit?: number;
+   disabled?: boolean;
++  /** whitebird: своя подпись, когда рядом уже есть заголовок «Автоплатёж». */
++  label?: string;
+ };
+ 
+ export function CisPayPurchaseButton(props: Props) {
+@@ -110,7 +112,7 @@ export function CisPayPurchaseButton(props: Props) {
+           ? t('common.loading')
+           : current && (!status || unresolved)
+             ? t('subscription.cispayRecurring.confirm')
+-            : t('subscription.cispayRecurring.choose')}
++            : (props.label ?? t('subscription.cispayRecurring.choose'))}
+       </button>
+       {status === 'PENDING' && paymentUrl && (
+         <button
 diff --git a/src/components/subscription/purchase/TariffPickerGrid.tsx b/src/components/subscription/purchase/TariffPickerGrid.tsx
-index 8b14010..8acecc5 100644
+index 8b14010..02ed8f8 100644
 --- a/src/components/subscription/purchase/TariffPickerGrid.tsx
 +++ b/src/components/subscription/purchase/TariffPickerGrid.tsx
-@@ -10,6 +10,7 @@ import { getGlassColors } from '../../../utils/glassTheme';
+@@ -10,6 +10,8 @@ import { getGlassColors } from '../../../utils/glassTheme';
  import { ArrowDownIcon, DevicesIcon, GiftIcon, RestartIcon } from '@/components/icons';
  import type { Tariff, Subscription, PurchaseOptions } from '../../../types';
  import { tariffAction, type TariffActionKind } from './tariffAction';
-+import { trimZeroCents } from '@/whitebird/strings';
++import { trimZeroCents, wbText } from '@/whitebird/strings';
++import { WbTariffText } from '@/whitebird/WbTariffText';
  
  /** Подпись кнопки для действий, которые ведут в один и тот же сценарий выбора. */
  const TARIFF_ACTION_LABEL: Record<Exclude<TariffActionKind, 'current-daily' | 'switch'>, string> = {
-@@ -150,7 +151,9 @@ export function TariffPickerGrid({
+@@ -116,7 +118,7 @@ export function TariffPickerGrid({
+             </button>
+           </div>
+         )}
+-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
++      <div className="wb-tariffs">
+         {[...tariffs]
+           .filter((tariff) => {
+             // In multi-tariff mode: hide already purchased tariffs
+@@ -150,7 +152,9 @@ export function TariffPickerGrid({
              return (
                <div
                  key={tariff.id}
@@ -1553,12 +1813,11 @@ index 8b14010..8acecc5 100644
                    isCurrentTariff
                      ? 'bento-card-glow border-accent-500'
                      : tariff.is_highlighted
-@@ -160,46 +163,35 @@ export function TariffPickerGrid({
+@@ -160,46 +164,42 @@ export function TariffPickerGrid({
                        : ''
                  }`}
                >
-+                {/* whitebird: крупное имя и цена, свойства плашками */}
-                 {tariff.is_highlighted && !isCurrentTariff && <BestValueBadge className="mb-2" />}
+-                {tariff.is_highlighted && !isCurrentTariff && <BestValueBadge className="mb-2" />}
 -                <div className="mb-3 flex items-start justify-between">
 -                  <div>
 -                    <div className="text-lg font-semibold text-dark-100">{tariff.name}</div>
@@ -1567,27 +1826,31 @@ index 8b14010..8acecc5 100644
 -                        {tariff.description}
 -                      </div>
 -                    )}
-+                {isCurrentTariff && (
-+                  <span className="wb-eyebrow">{t('subscription.currentTariff')}</span>
-+                )}
-+                <div className="wb-tariff-name">{tariff.name}</div>
-+                {tariff.description && <div className="wb-tariff-text">{tariff.description}</div>}
-+                <div className="wb-chips">
-+                  <div className="wb-chip">
-+                    <ArrowDownIcon className="h-4 w-4" />
-+                    <span>{tariffTrafficLabel(tariff.traffic_limit_gb, t)}</span>
-                   </div>
+-                  </div>
 -                  {isCurrentTariff && (
 -                    <span className="badge-success text-xs">{t('subscription.currentTariff')}</span>
--                  )}
--                </div>
++                {/* whitebird: крупное имя и цена, свойства плашками */}
++                {/* Метка в одной строке с именем: имена у всех карточек на одной высоте. */}
++                <div className="wb-tariff-head">
++                  <div className="wb-tariff-name">{tariff.name}</div>
++                  {isCurrentTariff ? (
++                    <span className="wb-badge">{wbText('current')}</span>
++                  ) : (
++                    tariff.is_highlighted && <BestValueBadge className="wb-badge" />
+                   )}
+                 </div>
 -                <div className="flex flex-wrap gap-4 text-sm">
 -                  <div className="flex items-center gap-1.5">
 -                    <ArrowDownIcon className="h-4 w-4 text-accent-400" />
 -                    <span className="font-medium text-dark-200">
 -                      {tariffTrafficLabel(tariff.traffic_limit_gb, t)}
 -                    </span>
--                  </div>
++                <WbTariffText text={tariff.description ?? ''} />
++                <div className="wb-chips">
++                  <div className="wb-chip">
++                    <ArrowDownIcon className="h-4 w-4" />
++                    <span>{tariffTrafficLabel(tariff.traffic_limit_gb, t)}</span>
+                   </div>
 -                  <div className="flex items-center gap-1.5">
 -                    <DevicesIcon className="h-4 w-4 text-dark-400" />
 -                    <span className="text-dark-300">
@@ -1599,17 +1862,23 @@ index 8b14010..8acecc5 100644
                          : t('subscription.devices', { count: tariff.device_limit })}
                      </span>
                    </div>
-                   {tariff.traffic_reset_mode && tariff.traffic_reset_mode !== 'NO_RESET' && (
+-                  {tariff.traffic_reset_mode && tariff.traffic_reset_mode !== 'NO_RESET' && (
 -                    <div className="flex items-center gap-1.5">
 -                      <RestartIcon className="h-4 w-4 text-dark-400" />
 -                      <span className="text-dark-300">
 -                        {t(`subscription.trafficReset.${tariff.traffic_reset_mode}`)}
 -                      </span>
-+                    <div className="wb-chip">
-+                      <RestartIcon className="h-4 w-4" />
-+                      <span>{t(`subscription.trafficReset.${tariff.traffic_reset_mode}`)}</span>
-                     </div>
-                   )}
+-                    </div>
+-                  )}
++                  {/* У безлимита сбрасывать нечего. */}
++                  {tariff.traffic_limit_gb > 0 &&
++                    tariff.traffic_reset_mode &&
++                    tariff.traffic_reset_mode !== 'NO_RESET' && (
++                      <div className="wb-chip">
++                        <RestartIcon className="h-4 w-4" />
++                        <span>{t(`subscription.trafficReset.${tariff.traffic_reset_mode}`)}</span>
++                      </div>
++                    )}
                  </div>
                  {/* Price info */}
 -                <div className="mt-3 border-t border-dark-700/50 pt-3 text-sm text-dark-400">
@@ -1617,7 +1886,7 @@ index 8b14010..8acecc5 100644
                    {(() => {
                      const promoDaily = dailyPriceQuote(tariff, applyPromoDiscount);
                      if (promoDaily) {
-@@ -236,10 +228,10 @@ export function TariffPickerGrid({
+@@ -236,13 +236,13 @@ export function TariffPickerGrid({
                        );
                        return (
                          <span className="flex flex-wrap items-center gap-2">
@@ -1629,8 +1898,21 @@ index 8b14010..8acecc5 100644
 +                          <span>/ {firstPeriod.label}</span>
                            {promoPeriod.original && promoPeriod.original > promoPeriod.price && (
                              <span className="text-xs text-dark-500 line-through">
-                               {formatPrice(promoPeriod.original)}
-@@ -276,7 +268,7 @@ export function TariffPickerGrid({
+-                              {formatPrice(promoPeriod.original)}
++                              {trimZeroCents(formatPrice(promoPeriod.original))}
+                             </span>
+                           )}
+                           {promoPeriod.percent != null && promoPeriod.percent > 0 && (
+@@ -268,7 +268,7 @@ export function TariffPickerGrid({
+                 </div>
+ 
+                 {/* Action Buttons */}
+-                <div className="mt-4 flex gap-2">
++                <div className="flex gap-2">
+                   {action === 'current-daily' ? (
+                     <div className="flex-1 py-2 text-center text-sm text-dark-500">
+                       {t('subscription.currentTariff')}
+@@ -276,7 +276,7 @@ export function TariffPickerGrid({
                    ) : action === 'switch' ? (
                      <button
                        onClick={() => onSwitchTariff(tariff.id)}
@@ -1639,7 +1921,7 @@ index 8b14010..8acecc5 100644
                        aria-label={
                          switchSelection
                            ? `${tariff.name}: ${t('subscription.switchTariff.choose')}`
-@@ -290,10 +282,7 @@ export function TariffPickerGrid({
+@@ -290,10 +290,7 @@ export function TariffPickerGrid({
                        )}
                      </button>
                    ) : (
@@ -2059,10 +2341,10 @@ index 2d273a7..d01905f 100644
              {/* Logo image */}
              {branding?.has_custom_logo && logoUrl && (
 diff --git a/src/pages/Subscription.tsx b/src/pages/Subscription.tsx
-index 95165bc..461a39d 100644
+index 95165bc..a331366 100644
 --- a/src/pages/Subscription.tsx
 +++ b/src/pages/Subscription.tsx
-@@ -50,6 +50,14 @@ import { ServerManagementSheet } from '../components/subscription/sheets/ServerM
+@@ -50,6 +50,16 @@ import { ServerManagementSheet } from '../components/subscription/sheets/ServerM
  import { DeleteSubscriptionSheet } from '../components/subscription/sheets/DeleteSubscriptionSheet';
  import { PageSkeleton, Skeleton } from '@/components/ui/skeleton';
  import { safeLocal } from '../utils/safeStorage';
@@ -2072,12 +2354,14 @@ index 95165bc..461a39d 100644
 +
 +// whitebird: «Докупить» и «Уменьшить устройства»
 +const WB_SHOW_DEVICE_ADDONS = false as boolean;
++/** «Локации»: бот отдаёт сюда названия внутренних сквадов. */
++const WB_SHOW_SQUADS = false as boolean;
 +/** Отсчёт времени и плашка пробного: повторяют плитку в начале экрана. */
 +const WB_SHOW_TERM_DUPLICATES = false as boolean;
  
  /** Isolated countdown so 1s interval doesn't re-render the whole page */
  const CountdownTimer = memo(function CountdownTimer({
-@@ -94,14 +102,14 @@ const CountdownTimer = memo(function CountdownTimer({
+@@ -94,14 +104,14 @@ const CountdownTimer = memo(function CountdownTimer({
        className="min-w-0 overflow-hidden rounded-[14px] p-3.5"
        style={{
          background: isExpired
@@ -2096,7 +2380,7 @@ index 95165bc..461a39d 100644
              : `1px solid ${g.innerBorder}`,
        }}
      >
-@@ -110,9 +118,9 @@ const CountdownTimer = memo(function CountdownTimer({
+@@ -110,9 +120,9 @@ const CountdownTimer = memo(function CountdownTimer({
            className="flex h-6 w-6 items-center justify-center rounded-[7px]"
            style={{
              background: isExpired
@@ -2108,7 +2392,25 @@ index 95165bc..461a39d 100644
                  : g.hoverBg,
            }}
          >
-@@ -459,89 +467,33 @@ export default function Subscription() {
+@@ -435,8 +445,16 @@ export default function Subscription() {
+     );
+   }
+ 
++  const planActions = (
++    <PurchaseCTAButton
++      subscription={subscription}
++      isMultiTariff={isMultiTariff}
++      isTariffsMode={isTariffsMode}
++    />
++  );
++
+   return (
+-    <div className="space-y-6">
++    <div className="wb-stack">
+       {/* Page title */}
+       <div className="flex items-center gap-3">
+         <WebBackButton to={isMultiTariff ? '/subscriptions' : '/'} />
+@@ -459,89 +477,35 @@ export default function Subscription() {
              subscription.device_limit > 0 && connectedDevices >= subscription.device_limit;
  
            return (
@@ -2195,7 +2497,7 @@ index 95165bc..461a39d 100644
 +                <WbActivePlan
 +                  subscription={subscription}
 +                  connectedDevices={connectedDevices}
-+                  onSubscriptionPage
++                  actions={planActions}
 +                />
 +              ) : (
 +                <WbPlan
@@ -2217,12 +2519,14 @@ index 95165bc..461a39d 100644
 +                  }
 +                  warn
 +                  words
-+                />
++                >
++                  {planActions}
++                </WbPlan>
 +              )}
  
                {/* ─── Traffic Limited Banner ─── */}
                {subscription.is_limited && (
-@@ -549,14 +501,14 @@ export default function Subscription() {
+@@ -549,14 +513,14 @@ export default function Subscription() {
                    className="mb-6 rounded-[14px] p-4"
                    style={{
                      background:
@@ -2240,7 +2544,7 @@ index 95165bc..461a39d 100644
                      >
                        <WarningIcon className="h-4 w-4 text-urgent-400" />
                      </div>
-@@ -576,7 +528,8 @@ export default function Subscription() {
+@@ -576,7 +540,8 @@ export default function Subscription() {
                )}
  
                {/* ─── Trial Info Banner ─── */}
@@ -2250,7 +2554,7 @@ index 95165bc..461a39d 100644
                  <div
                    className="mb-6 rounded-[14px] p-4"
                    style={{
-@@ -649,7 +602,7 @@ export default function Subscription() {
+@@ -649,7 +614,7 @@ export default function Subscription() {
                )}
  
                {/* ─── Traffic Progress ─── */}
@@ -2259,7 +2563,7 @@ index 95165bc..461a39d 100644
                  <div className="mb-2.5 flex items-center justify-between">
                    <span className="text-[11px] font-medium uppercase tracking-wider text-dark-400">
                      {t('subscription.traffic')}
-@@ -698,7 +651,8 @@ export default function Subscription() {
+@@ -698,7 +663,8 @@ export default function Subscription() {
                </div>
  
                {/* ─── Connect Device Button ─── */}
@@ -2269,7 +2573,7 @@ index 95165bc..461a39d 100644
                  <HoverBorderGradient
                    as="button"
                    accentColor={zone.mainHex}
-@@ -797,7 +751,7 @@ export default function Subscription() {
+@@ -797,7 +763,7 @@ export default function Subscription() {
  
                {/* ─── Subscription URL ─── */}
                {displayedConnectionUrl && !shouldHideConnectionLink && (
@@ -2278,7 +2582,7 @@ index 95165bc..461a39d 100644
                    <MirrorSelector selection={mirrorSelection} />
                    <code
                      className="block min-w-0 flex-1 truncate whitespace-nowrap rounded-[10px] px-3 py-2 font-mono text-[11px] text-dark-400"
-@@ -828,30 +782,26 @@ export default function Subscription() {
+@@ -828,30 +794,27 @@ export default function Subscription() {
                )}
  
                {/* ─── Countdown ─── */}
@@ -2301,8 +2605,10 @@ index 95165bc..461a39d 100644
 +              )}
  
                {/* ─── Locations ─── */}
-               {subscription.servers && subscription.servers.length > 0 && (
+-              {subscription.servers && subscription.servers.length > 0 && (
 -                <div className="mb-5">
++              {/* whitebird: здесь названия сквадов панели, покупателю они ничего не говорят */}
++              {WB_SHOW_SQUADS && subscription.servers && subscription.servers.length > 0 && (
 +                <div className="wb-panel">
                    <div className="mb-2 text-[10px] font-medium uppercase tracking-wider text-dark-400">
                      {t('subscription.locationsLabel')}
@@ -2321,7 +2627,7 @@ index 95165bc..461a39d 100644
                          {server.country_code && (
                            <span className="text-xs">{getFlagEmoji(server.country_code)}</span>
                          )}
-@@ -899,7 +849,10 @@ export default function Subscription() {
+@@ -899,7 +862,10 @@ export default function Subscription() {
                              <div
                                className="text-[11px] font-medium"
                                style={{
@@ -2333,18 +2639,64 @@ index 95165bc..461a39d 100644
                                }}
                              >
                                {purchase.days_remaining === 0
-@@ -960,7 +913,9 @@ export default function Subscription() {
-                 surface={{ background: g.innerBg, border: g.innerBorder }}
-               />
+@@ -951,16 +917,17 @@ export default function Subscription() {
+                 </div>
+               )}
  
+-              {/* ─── Autopay Toggle ─── */}
+-              <AutopayToggle
+-                subscription={subscription}
+-                subscriptionId={subscriptionId}
+-                accentColor={zone.mainHex}
+-                offColor={g.textGhost}
+-                surface={{ background: g.innerBg, border: g.innerBorder }}
+-              />
+-
 -              <RecurringPanels subscription={subscription} subscriptionId={subscriptionId} />
-+              <div className="wb-panel empty:hidden">
++              {/* ─── Autopay ─── */}
++              {/* whitebird: всё про автоматическую оплату в одной карточке, строками */}
++              <div className="wb-panel wb-rows empty:hidden">
++                <AutopayToggle
++                  subscription={subscription}
++                  subscriptionId={subscriptionId}
++                  accentColor={zone.mainHex}
++                  offColor={g.textGhost}
++                />
 +                <RecurringPanels subscription={subscription} subscriptionId={subscriptionId} />
 +              </div>
              </div>
            );
          })()
-@@ -1027,82 +982,90 @@ export default function Subscription() {
+@@ -985,25 +952,14 @@ export default function Subscription() {
+ 
+       {/* Daily Subscription Pause */}
+       {subscription && subscription.is_daily && !subscription.is_trial && (
+-        <div
+-          className="relative overflow-hidden rounded-3xl"
+-          style={{
+-            background: g.cardBg,
+-            border: `1px solid ${g.cardBorder}`,
+-            boxShadow: g.shadow,
+-            padding: '24px 28px',
+-          }}
+-        >
++        <div className="wb-panel">
+           <DailyPausePanel subscription={subscription} subscriptionId={subscriptionId} />
+         </div>
+       )}
+ 
+       {/* Purchase / Renewal CTA */}
+-      <PurchaseCTAButton
+-        subscription={subscription}
+-        isMultiTariff={isMultiTariff}
+-        isTariffsMode={isTariffsMode}
+-      />
++      {/* whitebird: у подписки эти кнопки стоят в её плитке сверху */}
++      {!subscription && planActions}
+ 
+       {/* Delete expired subscription */}
+       {isMultiTariff &&
+@@ -1027,109 +983,101 @@ export default function Subscription() {
          )}
  
        {/* Additional Options (Buy Devices) */}
@@ -2507,6 +2859,35 @@ index 95165bc..461a39d 100644
  
        {/* Reissue Subscription — standalone block, not dependent on device_limit */}
        {subscription && canReissueLink(subscription) && (
+-        <div
+-          className="relative overflow-hidden rounded-3xl"
+-          style={{
+-            background: g.cardBg,
+-            border: `1px solid ${g.cardBorder}`,
+-            boxShadow: g.shadow,
+-            padding: '16px 20px',
+-          }}
+-        >
++        <div className="wb-reissue">
+           <ReissueLinkButton subscription={subscription} subscriptionId={subscriptionId} />
+         </div>
+       )}
+ 
+       {/* My Devices Section */}
+       {subscription && (
+-        <div
+-          className="relative overflow-hidden rounded-3xl"
+-          style={{
+-            background: g.cardBg,
+-            border: `1px solid ${g.cardBorder}`,
+-            boxShadow: g.shadow,
+-            padding: '24px 28px',
+-          }}
+-        >
++        <div className="wb-panel">
+           <DevicesPanel subscription={subscription} subscriptionId={subscriptionId} />
+         </div>
+       )}
 diff --git a/src/pages/SubscriptionPurchase.tsx b/src/pages/SubscriptionPurchase.tsx
 index c1a548a..4ca253c 100644
 --- a/src/pages/SubscriptionPurchase.tsx
